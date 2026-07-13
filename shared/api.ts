@@ -1,0 +1,89 @@
+export type OrderStatus =
+  | "pending_payment"
+  | "payment_under_review"
+  | "payment_confirmed"
+  | "preparing"
+  | "assigned_to_rider"
+  | "out_for_delivery"
+  | "delivered"
+  | "cancelled";
+
+export type StockStatus = "in_stock" | "low_stock" | "finished";
+
+export interface Meal {
+  id: number;
+  name: string;
+  category: string;
+  price: number;
+  rating: number;
+  reviews: number;
+  image: string;
+  spicyLevel: number;
+  available: boolean;
+  description: string;
+  stockStatus: StockStatus;
+}
+
+export interface AdminNotification {
+  id: string;
+  type: "new_order" | "payment_uploaded";
+  message: string;
+  orderId: string;
+  customerName: string;
+  total: number;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface OrderItem {
+  mealId: number;
+  mealName: string;
+  mealPrice: number;
+  quantity: number;
+  notes: string;
+}
+
+export interface Order {
+  id: string;
+  orderCode?: string;
+  customerPhone: string;
+  customerName: string;
+  items: OrderItem[];
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  status: OrderStatus;
+  paymentMethod: "paystack" | "bank_transfer";
+  proofUrl?: string;
+  deliveryAddress: string;
+  deliveryLat?: number;
+  deliveryLng?: number;
+  landmark?: string;
+  riderId?: string;
+  riderName?: string;
+  createdAt: string;
+}
+
+export interface Rider {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  status: "active" | "inactive" | "on_delivery";
+  activeOrders: number;
+  totalDeliveries: number;
+  rating: number;
+  vehicleType: "motorcycle" | "bicycle" | "car";
+  joinedDate: string;
+}
+
+export interface RiderLocation {
+  riderId: string;
+  lat: number;
+  lng: number;
+  updatedAt: string;
+}
+
+export interface DemoResponse {
+  message: string;
+}

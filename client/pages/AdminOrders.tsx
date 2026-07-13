@@ -1,0 +1,424 @@
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Eye, Check, X, Clock, Truck, RefreshCw, Loader2 } from "lucide-react";
+import { Order, OrderStatus, Rider } from "@shared/api";
+
+export default function AdminOrders() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [riders, setRiders] = useState<Rider[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filterStatus, setFilterStatus] = useState<OrderStatus | "all">("all");
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [showModal, setShowModal] = useState(false);
+  const [selectedRiderId, setSelectedRiderId] = useState("");
+  const [actionLoading, setActionLoading] = useState(false);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const ordersRes = await fetch("/api/orders");
+      const ordersData = await ordersRes.json();
+      setOrders(ordersData);
+
+      const ridersRes = await fetch("/api/riders");
+      const ridersData = await ridersRes.json();
+      setRiders(ridersData);
+    } catch (err) {
+      console.error("Error fetching orders data:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const handleConfirmPayment = async (orderId: string) => {
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/confirm-payment`, { method: "POST" });
+      if (res.ok) {
+        await fetchData();
+        setShowModal(false);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleStatusTransition = async (orderId: string, nextStatus: OrderStatus) => {
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok) {
+        await fetchData();
+        setShowModal(false);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleAssignRider = async (orderId: string) => {
+    if (!selectedRiderId) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/assign-rider`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ riderId: selectedRiderId }),
+      });
+      if (res.ok) {
+        await fetchData();
+        setSelectedRiderId("");
+        setShowModal(false);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const filteredOrders = orders.filter(
+    (order) => filterStatus === "all" || order.status === filterStatus
+  );
+
+  const statusColors: Record<OrderStatus, { bg: string; text: string; icon: any }> = {
+    pending_payment: { bg: "bg-gray-100", text: "text-gray-700", icon: Clock },
+    payment_under_review: { bg: "bg-yellow-100", text: "text-yellow-700", icon: Clock },
+    payment_confirmed: { bg: "bg-blue-100", text: "text-blue-700", icon: Check },
+    preparing: { bg: "bg-purple-100", text: "text-purple-700", icon: Clock },
+    assigned_to_rider: { bg: "bg-indigo-100", text: "text-indigo-700", icon: Truck },
+    out_for_delivery: { bg: "bg-orange-100", text: "text-orange-700", icon: Truck },
+    delivered: { bg: "bg-green-100", text: "text-green-700", icon: Check },
+    cancelled: { bg: "bg-red-100", text: "text-red-700", icon: X },
+  };
+
+  const pendingCount = orders.filter((o) => o.status === "payment_under_review").length;
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="border-b border-gray-200 bg-white sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
+          <div className="flex items-center justify-between gap-4">
+            <Link to="/admin/dashboard" className="flex items-center gap-1 sm:gap-2">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-orange-500 flex items-center justify-center text-white font-bold text-sm sm:text-lg">
+                Z
+              </div>
+              <h1 className="text-lg sm:text-2xl font-bold text-gray-900">Zeplynk Admin</h1>
+            </Link>
+            <div className="flex items-center gap-2">
+              {pendingCount > 0 && (
+                <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-1.5 hidden xs:block">
+                  <p className="text-xs text-red-700 font-semibold">{pendingCount} pending verification</p>
+                </div>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchData}
+                disabled={loading}
+                className="text-xs sm:text-sm flex items-center gap-1"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+                Refresh
+              </Button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        {/* Page Title */}
+        <div className="mb-6 sm:mb-8 flex justify-between items-center flex-wrap gap-4">
+          <div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">Orders Dashboard</h2>
+            <p className="text-sm text-gray-600 mt-1">Manage and track all restaurant orders</p>
+          </div>
+        </div>
+
+        {/* Status Filters */}
+        <div className="mb-6 flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+          {[
+            { label: "All Logs", value: "all" as const },
+            { label: "Pending Verification", value: "payment_under_review" as const },
+            { label: "Confirmed", value: "payment_confirmed" as const },
+            { label: "Preparing", value: "preparing" as const },
+            { label: "Out for Delivery", value: "out_for_delivery" as const },
+            { label: "Delivered", value: "delivered" as const },
+          ].map((filter) => (
+            <button
+              key={filter.value}
+              onClick={() => setFilterStatus(filter.value)}
+              className={`px-4 py-2 rounded-lg font-semibold whitespace-nowrap text-xs sm:text-sm flex-shrink-0 transition-all ${
+                filterStatus === filter.value
+                  ? "bg-orange-500 text-white shadow-sm"
+                  : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Orders Table */}
+        {loading && orders.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20">
+            <Loader2 className="w-10 h-10 text-orange-500 animate-spin mb-4" />
+            <p className="text-gray-500 text-sm font-semibold">Syncing order status...</p>
+          </div>
+        ) : (
+          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-4 sm:px-6 py-3.5 text-left text-xs font-semibold text-gray-750 uppercase tracking-wider">
+                      Order / Code
+                    </th>
+                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-gray-750 uppercase tracking-wider hidden sm:table-cell">
+                      Customer Details
+                    </th>
+                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-gray-750 uppercase tracking-wider hidden md:table-cell">
+                      Meal Items
+                    </th>
+                    <th className="px-4 sm:px-6 py-3.5 text-left text-xs font-semibold text-gray-750 uppercase tracking-wider">
+                      Total
+                    </th>
+                    <th className="px-4 sm:px-6 py-3.5 text-left text-xs font-semibold text-gray-750 uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th className="px-4 sm:px-6 py-3.5 text-right text-xs font-semibold text-gray-750 uppercase tracking-wider">
+                      Manage
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200">
+                  {filteredOrders.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-10 text-xs text-gray-500">
+                        No orders matched this status filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredOrders.map((order) => {
+                      const statusColor = statusColors[order.status] || { bg: "bg-gray-100", text: "text-gray-700", icon: Clock };
+                      const StatusIcon = statusColor.icon;
+                      return (
+                        <tr key={order.id} className="hover:bg-gray-50 transition-colors">
+                          <td className="px-4 sm:px-6 py-4">
+                            <div>
+                              <p className="text-xs sm:text-sm font-bold text-gray-950">
+                                {order.orderCode || "Pending"}
+                              </p>
+                              <p className="text-[10px] text-gray-400 mt-1">
+                                {new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </p>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 hidden sm:table-cell">
+                            <div>
+                              <p className="text-sm font-semibold text-gray-900">{order.customerName}</p>
+                              <p className="text-xs text-gray-500">{order.customerPhone}</p>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 hidden md:table-cell">
+                            <div className="text-xs text-gray-600 max-w-xs truncate">
+                              {order.items.map((item, idx) => (
+                                <span key={idx}>
+                                  {idx > 0 && ", "}
+                                  {item.quantity}x {item.mealName}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="px-4 sm:px-6 py-4">
+                            <p className="text-sm font-bold text-orange-600">₦{order.total.toLocaleString()}</p>
+                          </td>
+                          <td className="px-4 sm:px-6 py-4">
+                            <div className={`flex items-center gap-1.5 w-fit px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${statusColor.bg} ${statusColor.text}`}>
+                              <StatusIcon className="w-3.5 h-3.5" />
+                              <span>{order.status.replace(/_/g, " ")}</span>
+                            </div>
+                          </td>
+                          <td className="px-4 sm:px-6 py-4 text-right">
+                            <button
+                              onClick={() => {
+                                setSelectedOrder(order);
+                                setShowModal(true);
+                              }}
+                              className="text-orange-500 hover:text-orange-600 font-bold text-xs sm:text-sm"
+                            >
+                              <Eye className="w-4 h-4 inline mr-1" />
+                              View
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Order Detail Modal */}
+      {showModal && selectedOrder && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl flex flex-col">
+            <div className="p-5 border-b border-gray-200 flex justify-between items-center">
+              <h3 className="text-base sm:text-lg font-bold text-gray-900">Manage Order Details</h3>
+              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+            </div>
+            
+            <div className="p-5 space-y-5 overflow-y-auto flex-1 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <p className="text-[10px] text-gray-500 uppercase font-semibold">Status Code</p>
+                  <p className="text-sm font-bold text-gray-900">{selectedOrder.orderCode || "Unassigned / Verification Pending"}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-gray-500 uppercase font-semibold">Customer info</p>
+                  <p className="font-bold text-gray-950">{selectedOrder.customerName}</p>
+                  <p className="text-xs text-gray-600">{selectedOrder.customerPhone}</p>
+                </div>
+                <div className="sm:col-span-2">
+                  <p className="text-[10px] text-gray-500 uppercase font-semibold">Address Details & Landmark</p>
+                  <p className="text-gray-950 font-medium">{selectedOrder.deliveryAddress}</p>
+                  {selectedOrder.landmark && (
+                    <p className="text-xs text-gray-500 mt-0.5"><strong>Landmark:</strong> {selectedOrder.landmark}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Items List */}
+              <div className="space-y-2">
+                <p className="text-[10px] text-gray-500 uppercase font-semibold">Ordered items</p>
+                <div className="bg-gray-50 p-3 rounded-lg border border-gray-200 space-y-2">
+                  {selectedOrder.items.map((item, idx) => (
+                    <div key={idx} className="flex justify-between text-xs">
+                      <span>{item.quantity}x {item.mealName} {item.notes && <span className="text-[10px] text-orange-500">({item.notes})</span>}</span>
+                      <span className="font-semibold">₦{(item.mealPrice * item.quantity).toLocaleString()}</span>
+                    </div>
+                  ))}
+                  <div className="border-t border-gray-200 pt-2 flex justify-between font-bold text-xs sm:text-sm text-orange-600">
+                    <span>Total Amount</span>
+                    <span>₦{selectedOrder.total.toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bank Transfer Receipt */}
+              {selectedOrder.proofUrl && (
+                <div className="space-y-2">
+                  <p className="text-[10px] text-gray-500 uppercase font-semibold">Bank Receipt</p>
+                  <div className="bg-gray-100 border border-gray-300 rounded p-2 text-center max-h-52 overflow-hidden">
+                    <img src={selectedOrder.proofUrl} alt="Receipt Screenshot" className="max-h-48 mx-auto rounded object-contain max-w-full" />
+                  </div>
+                </div>
+              )}
+
+              {/* Action: Verify Manual Payment */}
+              {selectedOrder.status === "payment_under_review" && (
+                <div className="flex gap-2 p-3 bg-yellow-50 border border-yellow-150 rounded-lg">
+                  <Button
+                    onClick={() => handleConfirmPayment(selectedOrder.id)}
+                    disabled={actionLoading}
+                    className="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold text-xs"
+                  >
+                    Confirm Payment & Auto-Gen Code
+                  </Button>
+                  <Button
+                    onClick={() => handleStatusTransition(selectedOrder.id, "cancelled")}
+                    disabled={actionLoading}
+                    className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs"
+                  >
+                    Reject & Cancel
+                  </Button>
+                </div>
+              )}
+
+              {/* Action: Approve for preparation */}
+              {selectedOrder.status === "payment_confirmed" && (
+                <div className="space-y-2.5 p-4 bg-blue-50 border border-blue-150 rounded-lg">
+                  <p className="text-xs font-bold text-blue-900 uppercase">Payment confirmed</p>
+                  <Button
+                    onClick={() => handleStatusTransition(selectedOrder.id, "preparing")}
+                    disabled={actionLoading}
+                    className="w-full bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold"
+                  >
+                    Approve & Start Meal Preparation
+                  </Button>
+
+                  <label className="block text-xs font-bold text-blue-900 uppercase pt-2">
+                    Assign Order to Dispatch Rider
+                  </label>
+                  <div className="flex gap-2 flex-wrap">
+                    <select
+                      value={selectedRiderId}
+                      onChange={(e) => setSelectedRiderId(e.target.value)}
+                      className="flex-1 bg-white border border-gray-300 text-xs rounded-lg px-2.5 py-1.5 focus:ring-orange-500 focus:border-orange-500"
+                    >
+                      <option value="">Select available rider...</option>
+                      {riders
+                        .filter((r) => r.status === "active")
+                        .map((r) => (
+                          <option key={r.id} value={r.id}>
+                            🚴 {r.name} ({r.vehicleType})
+                          </option>
+                        ))}
+                    </select>
+                    <Button
+                      onClick={() => handleAssignRider(selectedOrder.id)}
+                      disabled={!selectedRiderId || actionLoading}
+                      className="bg-blue-600 hover:bg-blue-700 text-white text-xs py-1.5 font-semibold"
+                    >
+                      Assign Rider
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Action: Manual Transition for preparing orders */}
+              {selectedOrder.status === "preparing" && (
+                <div className="p-3.5 bg-purple-50 border border-purple-150 rounded-lg space-y-2">
+                  <p className="text-xs font-bold text-purple-900 uppercase">Meal Preparation Status</p>
+                  <Button
+                    onClick={() => handleStatusTransition(selectedOrder.id, "assigned_to_rider")}
+                    disabled={actionLoading}
+                    className="w-full bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold"
+                  >
+                    Mark Ready for Rider Pickup
+                  </Button>
+                </div>
+              )}
+
+              {/* Rider Assigned Details */}
+              {selectedOrder.riderId && (
+                <div className="bg-gray-100 rounded-lg p-3 text-xs border border-gray-200">
+                  <p className="text-gray-500 font-semibold">Rider Assigned Details</p>
+                  <p className="text-gray-900 font-bold mt-1">🚴 {selectedOrder.riderName}</p>
+                  <p className="text-gray-500 mt-0.5">ID Reference: {selectedOrder.riderId}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
