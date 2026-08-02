@@ -393,6 +393,20 @@ export default function AdminOrders() {
                 </div>
               )}
 
+              {/* Admin Cancel option for active orders */}
+              {selectedOrder.status !== "delivered" && selectedOrder.status !== "cancelled" && (
+                <div className="pt-2 border-t border-gray-100 flex justify-end">
+                  <Button
+                    onClick={() => handleStatusTransition(selectedOrder.id, "cancelled")}
+                    disabled={actionLoading}
+                    variant="outline"
+                    className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 text-xs font-semibold"
+                  >
+                    Cancel Order
+                  </Button>
+                </div>
+              )}
+
               {/* Action: Manual Transition for preparing orders */}
               {selectedOrder.status === "preparing" && (
                 <div className="p-3.5 bg-purple-50 border border-purple-150 rounded-lg space-y-2">

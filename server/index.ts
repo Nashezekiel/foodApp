@@ -80,8 +80,9 @@ export function createServer() {
     res.json(db.getOrders());
   });
 
-  app.get("/api/orders/:id", (req, res) => {
-    const order = db.getOrderById(req.params.id);
+  // Specific order query routes MUST come before /api/orders/:id
+  app.get("/api/orders/code/:code", (req, res) => {
+    const order = db.getOrderByCode(req.params.code) || db.getOrderById(req.params.code);
     if (!order) {
       res.status(404).json({ error: "Order not found" });
     } else {
@@ -89,9 +90,13 @@ export function createServer() {
     }
   });
 
-  // Get order by code (customer and rider tracking)
-  app.get("/api/orders/code/:code", (req, res) => {
-    const order = db.getOrderByCode(req.params.code);
+  app.get("/api/orders/by-phone/:phone", (req, res) => {
+    const orders = db.getOrdersByPhone(decodeURIComponent(req.params.phone));
+    res.json(orders);
+  });
+
+  app.get("/api/orders/:id", (req, res) => {
+    const order = db.getOrderById(req.params.id) || db.getOrderByCode(req.params.id);
     if (!order) {
       res.status(404).json({ error: "Order not found" });
     } else {
@@ -224,6 +229,17 @@ export function createServer() {
     const order = db.updateOrderStatus(req.params.id, status);
     if (!order) {
       res.status(404).json({ error: "Order not found" });
+    } else {
+      res.json(order);
+    }
+  });
+
+  // Cancel order (customer or admin)
+  app.post("/api/orders/:id/cancel", (req, res) => {
+    const { reason } = req.body || {};
+    const order = db.cancelOrder(req.params.id, reason);
+    if (!order) {
+      res.status(400).json({ error: "Order not found or cannot be cancelled at this stage" });
     } else {
       res.json(order);
     }

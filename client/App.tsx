@@ -11,15 +11,25 @@ import Menu from "./pages/Menu";
 import Cart from "./pages/Cart";
 import CheckoutAddress from "./pages/CheckoutAddress";
 import CheckoutPayment from "./pages/CheckoutPayment";
+import OrderConfirmation from "./pages/OrderConfirmation";
 import OrderTracking from "./pages/OrderTracking";
+import TrackOrder from "./pages/TrackOrder";
+import MyOrders from "./pages/MyOrders";
 import RiderDashboard from "./pages/RiderDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminOrders from "./pages/AdminOrders";
 import AdminMenu from "./pages/AdminMenu";
 import AdminRiders from "./pages/AdminRiders";
 import AdminAnalytics from "./pages/AdminAnalytics";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import Pricing from "./pages/Pricing";
 import NotFound from "./pages/NotFound";
+import AuthGuard from "./components/AuthGuard";
+import MobileNav from "./components/MobileNav";
+import Navbar from "./components/Navbar";
 import { CartProvider } from "./hooks/useCart";
+import { AuthProvider } from "./hooks/useAuth";
 
 const queryClient = new QueryClient();
 
@@ -28,27 +38,86 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <CartProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/menu" element={<Menu />} />
-            <Route path="/cart" element={<Cart />} />
-            <Route path="/checkout/address" element={<CheckoutAddress />} />
-            <Route path="/checkout/payment" element={<CheckoutPayment />} />
-            <Route path="/order-tracking/:orderIdOrCode" element={<OrderTracking />} />
-            <Route path="/track/:orderIdOrCode" element={<OrderTracking />} />
-            <Route path="/rider/dashboard" element={<RiderDashboard />} />
-            <Route path="/admin/dashboard" element={<AdminDashboard />} />
-            <Route path="/admin/orders" element={<AdminOrders />} />
-            <Route path="/admin/menu" element={<AdminMenu />} />
-            <Route path="/admin/riders" element={<AdminRiders />} />
-            <Route path="/admin/analytics" element={<AdminAnalytics />} />
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </CartProvider>
+      <AuthProvider>
+        <CartProvider>
+          <BrowserRouter>
+            <Navbar />
+            <main className="min-h-screen pb-20 md:pb-0">
+              <Routes>
+                <Route path="/" element={<Index />} />
+                <Route path="/menu" element={<Menu />} />
+                <Route path="/cart" element={<Cart />} />
+                <Route path="/checkout/address" element={<CheckoutAddress />} />
+                <Route path="/checkout/payment" element={<CheckoutPayment />} />
+                <Route path="/order-confirmation/:orderId" element={<OrderConfirmation />} />
+                <Route path="/track" element={<TrackOrder />} />
+                <Route path="/track/:orderIdOrCode" element={<OrderTracking />} />
+                <Route path="/order-tracking/:orderIdOrCode" element={<OrderTracking />} />
+                <Route path="/my-orders" element={<MyOrders />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/signup" element={<Signup />} />
+                <Route path="/pricing" element={<Pricing />} />
+
+                {/* Rider Protected Routes */}
+                <Route
+                  path="/rider/dashboard"
+                  element={
+                    <AuthGuard role="rider">
+                      <RiderDashboard />
+                    </AuthGuard>
+                  }
+                />
+
+                {/* Admin Protected Routes */}
+                <Route
+                  path="/admin/dashboard"
+                  element={
+                    <AuthGuard role="admin">
+                      <AdminDashboard />
+                    </AuthGuard>
+                  }
+                />
+                <Route
+                  path="/admin/orders"
+                  element={
+                    <AuthGuard role="admin">
+                      <AdminOrders />
+                    </AuthGuard>
+                  }
+                />
+                <Route
+                  path="/admin/menu"
+                  element={
+                    <AuthGuard role="admin">
+                      <AdminMenu />
+                    </AuthGuard>
+                  }
+                />
+                <Route
+                  path="/admin/riders"
+                  element={
+                    <AuthGuard role="admin">
+                      <AdminRiders />
+                    </AuthGuard>
+                  }
+                />
+                <Route
+                  path="/admin/analytics"
+                  element={
+                    <AuthGuard role="admin">
+                      <AdminAnalytics />
+                    </AuthGuard>
+                  }
+                />
+
+                {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </main>
+            <MobileNav />
+          </BrowserRouter>
+        </CartProvider>
+      </AuthProvider>
     </TooltipProvider>
   </QueryClientProvider>
 );

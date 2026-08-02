@@ -15,6 +15,7 @@ export interface AddressDetails {
   address: string;
   landmark: string;
   phone: string;
+  customerName: string;
   latitude: number | null;
   longitude: number | null;
 }
@@ -45,7 +46,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const saved = localStorage.getItem("zeplynk_address_details");
     return saved
       ? JSON.parse(saved)
-      : { address: "", landmark: "", phone: "", latitude: null, longitude: null };
+      : { address: "", landmark: "", phone: "", customerName: "", latitude: null, longitude: null };
   });
 
   useEffect(() => {

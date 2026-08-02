@@ -57,6 +57,17 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        // Brand tokens
+        brand: {
+          orange: "#E85D1A",
+          "orange-light": "#F5793A",
+          "orange-dark": "#C44B10",
+          ink: "#141414",
+          "ink-light": "#1F1F1F",
+          "ink-mid": "#2A2A2A",
+          charcoal: "#3D3D3D",
+          cream: "#FFF8F3",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",

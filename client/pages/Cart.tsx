@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, MapPin, Shield } from "lucide-react";
 import { useCart } from "../hooks/useCart";
-import Navbar from "../components/Navbar";
 import { OrderStatus } from "@shared/api";
 
 export default function Cart() {
@@ -97,7 +96,6 @@ export default function Cart() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
-      <Navbar />
 
       {/* Page Header */}
       <div className="bg-white border-b border-gray-100 py-6 sm:py-8">

@@ -25,6 +25,15 @@ export default function CheckoutAddress() {
   const [address, setAddress] = useState(addressDetails.address);
   const [landmark, setLandmark] = useState(addressDetails.landmark);
   const [phone, setPhone] = useState(addressDetails.phone);
+  const [customerName, setCustomerName] = useState(() => {
+    if (addressDetails.customerName) return addressDetails.customerName;
+    // Pre-fill from logged-in user
+    try {
+      const user = localStorage.getItem("zeplynk_user");
+      if (user) return JSON.parse(user).name || "";
+    } catch {}
+    return "";
+  });
   const [latitude, setLatitude] = useState<number | null>(addressDetails.latitude);
   const [longitude, setLongitude] = useState<number | null>(addressDetails.longitude);
 
@@ -107,7 +116,7 @@ export default function CheckoutAddress() {
       async (position) => {
         const { latitude: lat, longitude: lng } = position.coords;
         updateMapMarker(lat, lng);
-        await performReverseGeocoding(lat, lng);
+        await performReverseGeocoding(lat, lng);  
         setLocating(false);
       },
       (err) => {
@@ -134,6 +143,7 @@ export default function CheckoutAddress() {
       address,
       landmark,
       phone,
+      customerName,
       latitude,
       longitude,
     });
@@ -141,7 +151,7 @@ export default function CheckoutAddress() {
     navigate("/checkout/payment");
   };
 
-  const isFormValid = address.trim() !== "" && phone.trim() !== "";
+  const isFormValid = address.trim() !== "" && phone.trim() !== "" && customerName.trim() !== "";
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -183,6 +193,20 @@ export default function CheckoutAddress() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
+            {/* Customer Name Field */}
+            <div>
+              <label className="block text-xs sm:text-sm font-semibold text-gray-950 mb-1.5">
+                Your Full Name <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="e.g. Chioma Adeyemi"
+                required
+                className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+            </div>
             {/* Interactive Leaflet Map */}
             <div className="space-y-2">
               <div className="flex justify-between items-center flex-wrap gap-2">

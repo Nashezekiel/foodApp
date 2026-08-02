@@ -15,7 +15,6 @@ export default function CheckoutPayment() {
   const [proofBase64, setProofBase64] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [customerName, setCustomerName] = useState("");
 
   useEffect(() => {
     if (cartItems.length === 0) {
@@ -52,7 +51,7 @@ export default function CheckoutPayment() {
 
     try {
       const orderPayload = {
-        customerName: customerName.trim() || "Guest Customer",
+        customerName: addressDetails.customerName?.trim() || "Guest Customer",
         customerPhone: addressDetails.phone,
         items: cartItems,
         subtotal,
@@ -91,7 +90,7 @@ export default function CheckoutPayment() {
         }
       }
 
-      // 3. Clear cart and redirect
+      // 3. Clear cart and redirect to confirmation page
       clearCart();
       window.localStorage.setItem(
         "latestOrder",
@@ -104,9 +103,7 @@ export default function CheckoutPayment() {
         })
       );
       
-      // If we have an orderCode (like Paystack auto-confirmed), track by code, otherwise track by orderId
-      const trackingParam = createdOrder.orderCode || createdOrder.id;
-      navigate(`/order-tracking/${trackingParam}`);
+      navigate(`/order-confirmation/${createdOrder.id}`);
     } catch (err: any) {
       console.error(err);
       setErrorMessage(err.message || "An unexpected error occurred.");
@@ -159,22 +156,8 @@ export default function CheckoutPayment() {
             </div>
           )}
 
+          {/* Payment options */}
           <div className="space-y-4">
-            {/* Customer Name */}
-            <div className="mb-4">
-              <label className="block text-xs sm:text-sm font-semibold text-gray-950 mb-1.5">
-                Your Full Name <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="e.g. Chioma Adeyemi"
-                required
-                className="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
-            </div>
-
             {/* Paystack Option */}
             <label className="cursor-pointer block">
               <div
@@ -315,9 +298,9 @@ export default function CheckoutPayment() {
           </Link>
           <Button
             onClick={handleCompleteOrder}
-            disabled={!isFormValid || !customerName.trim() || isSubmitting}
+            disabled={!isFormValid || isSubmitting}
             className={`flex-1 font-bold py-6 text-xs sm:text-sm shadow-lg ${
-              isFormValid && customerName.trim() && !isSubmitting
+              isFormValid && !isSubmitting
                 ? "bg-orange-500 hover:bg-orange-600 text-white"
                 : "bg-gray-300 text-gray-500 cursor-not-allowed"
             }`}

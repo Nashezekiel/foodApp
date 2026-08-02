@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Star, ShoppingCart, Search, Loader2, ArrowRight, ArrowLeft, Check, Sparkles, RefreshCw } from "lucide-react";
 import { useCart } from "../hooks/useCart";
 import { Meal } from "@shared/api";
-import Navbar from "../components/Navbar";
 
 type StepCategory = "Swallow" | "Soups" | "Proteins" | "Drinks" | "Rice";
 
@@ -94,12 +93,12 @@ export default function Menu() {
 
   const handleSelectItem = (meal: Meal) => {
     const cat = currentCategory;
-    const currentQuantity = selectedCombo[cat]?.quantity || 1;
 
     setSelectedCombo((prev) => {
       const existing = prev[cat];
 
       if (existing?.meal.id === meal.id) {
+        // Toggle off if clicking the same item
         const updated = { ...prev };
         delete updated[cat];
         return updated;
@@ -107,7 +106,25 @@ export default function Menu() {
 
       return {
         ...prev,
-        [cat]: { meal, quantity: currentQuantity },
+        [cat]: { meal, quantity: 1 },
+      };
+    });
+  };
+
+  const handleUpdateComboQuantity = (cat: StepCategory, delta: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setSelectedCombo((prev) => {
+      const existing = prev[cat];
+      if (!existing) return prev;
+      const newQty = existing.quantity + delta;
+      if (newQty <= 0) {
+        const updated = { ...prev };
+        delete updated[cat];
+        return updated;
+      }
+      return {
+        ...prev,
+        [cat]: { ...existing, quantity: newQty },
       };
     });
   };
@@ -194,7 +211,6 @@ export default function Menu() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col antialiased">
-      <Navbar />
 
       {/* Page Title */}
       <div className="bg-white border-b border-gray-100 py-6 sm:py-8 shadow-sm">
@@ -238,9 +254,9 @@ export default function Menu() {
             <div className="lg:col-span-8 bg-white border border-gray-100 rounded-2xl p-5 sm:p-6 shadow-sm space-y-6">
               
               {/* Wizard Progress Line */}
-              <div className="relative">
+              <div className="relative overflow-x-auto pb-2">
                 <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-200 -translate-y-1/2 z-0" />
-                <div className="relative z-10 flex justify-between">
+                <div className="relative z-10 flex justify-between min-w-[360px] sm:min-w-0">
                   {STEP_ORDER.map((stepName, idx) => {
                     const isPassed = idx < currentStep;
                     const isCurrent = idx === currentStep;
@@ -304,34 +320,72 @@ export default function Menu() {
                   <p className="text-xs text-gray-500">Syncing database options...</p>
                 </div>
               ) : stepMeals.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[400px] overflow-y-auto pr-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[420px] overflow-y-auto pr-1">
                   {stepMeals.map((meal) => {
                     const isSelected = selectedCombo[currentCategory]?.meal.id === meal.id;
+                    const selectedQuantity = isSelected ? selectedCombo[currentCategory]!.quantity : 0;
+
                     return (
                       <div
                         key={meal.id}
                         onClick={() => handleSelectItem(meal)}
-                        className={`flex gap-3 p-3.5 rounded-xl border-2 cursor-pointer transition-all ${
+                        className={`flex flex-col justify-between p-3.5 rounded-xl border-2 cursor-pointer transition-all ${
                           isSelected
                             ? "border-orange-500 bg-orange-50/40 shadow-sm"
                             : "border-gray-150 bg-white hover:border-orange-200"
                         }`}
                       >
-                        <img
-                          src={meal.image}
-                          alt={meal.name}
-                          className="w-16 h-16 rounded-lg object-cover flex-shrink-0 border border-gray-100"
-                        />
-                        <div className="flex-1 min-w-0 flex flex-col justify-between">
-                          <div>
+                        <div className="flex gap-3">
+                          <img
+                            src={meal.image}
+                            alt={meal.name}
+                            className="w-16 h-16 rounded-lg object-cover flex-shrink-0 border border-gray-100"
+                          />
+                          <div className="flex-1 min-w-0">
                             <div className="flex justify-between items-start gap-1">
                               <h4 className="font-extrabold text-sm text-gray-950 truncate">{meal.name}</h4>
-                              {isSelected && <Check className="w-4.5 h-4.5 text-orange-655 shrink-0" />}
+                              {isSelected && <Check className="w-4 h-4 text-orange-600 shrink-0" />}
                             </div>
                             <p className="text-[10px] text-gray-500 line-clamp-2 mt-0.5">{meal.description}</p>
+                            <p className="text-xs font-black text-orange-600 mt-1">₦{meal.price.toLocaleString()}</p>
                           </div>
-                          <p className="text-xs font-black text-orange-600 mt-1">₦{meal.price.toLocaleString()}</p>
                         </div>
+
+                        {/* Plus / Minus Portion Controls when Selected */}
+                        {isSelected && (
+                          <div className="flex items-center justify-between mt-3 pt-2 border-t border-orange-200/80">
+                            <div className="flex items-center gap-1 text-xs font-black text-orange-600">
+                              <span>₦{(meal.price * selectedQuantity).toLocaleString()}</span>
+                              <span className="text-[10px] text-gray-400 font-normal">
+                                ({selectedQuantity} {selectedQuantity === 1 ? "portion" : "portions"})
+                              </span>
+                            </div>
+                            <div
+                              className="flex items-center border border-orange-400 rounded-lg overflow-hidden bg-white shadow-xs"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                onClick={(e) => handleUpdateComboQuantity(currentCategory, -1, e)}
+                                className="w-7 h-7 flex items-center justify-center font-black text-orange-600 hover:bg-orange-100 text-sm transition-colors"
+                                title="Reduce portion"
+                              >
+                                −
+                              </button>
+                              <span className="px-2 text-xs font-black text-orange-700 bg-orange-50 min-w-[24px] text-center">
+                                {selectedQuantity}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => handleUpdateComboQuantity(currentCategory, 1, e)}
+                                className="w-7 h-7 flex items-center justify-center font-black text-orange-600 hover:bg-orange-100 text-sm transition-colors"
+                                title="Add more portions"
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -387,10 +441,14 @@ export default function Menu() {
                       <div>
                         <span className="text-gray-400 font-bold mr-1.5">{idx + 1}. {cat}:</span>
                         <span className={`font-semibold ${item ? "text-gray-900" : "text-gray-400 italic"}`}>
-                          {item ? item.meal.name : "None selected / Skipped"}
+                          {item ? `${item.meal.name}${item.quantity > 1 ? ` (x${item.quantity})` : ""}` : "None selected / Skipped"}
                         </span>
                       </div>
-                      {item && <span className="font-bold text-orange-600">₦{item.meal.price.toLocaleString()}</span>}
+                      {item && (
+                        <span className="font-bold text-orange-600">
+                          ₦{(item.meal.price * item.quantity).toLocaleString()}
+                        </span>
+                      )}
                     </div>
                   );
                 })}

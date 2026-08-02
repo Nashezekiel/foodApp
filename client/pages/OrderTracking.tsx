@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, MapPin, Phone, Clock, ArrowLeft, Loader2, Compass } from "lucide-react";
+import { CheckCircle2, MapPin, Phone, Clock, ArrowLeft, Loader2, Compass, Bell, XCircle } from "lucide-react";
 import { Order, OrderStatus, RiderLocation } from "@shared/api";
+import { useOrderNotifications } from "../hooks/useOrderNotifications";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -47,6 +48,11 @@ export default function OrderTracking() {
   const [riderLoc, setRiderLoc] = useState<RiderLocation | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const [cancelling, setCancelling] = useState(false);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const { requestPermission, notificationPermission, notificationSupported } = useOrderNotifications(order);
 
   const mapRef = useRef<L.Map | null>(null);
   const restaurantMarkerRef = useRef<L.Marker | null>(null);
@@ -280,6 +286,29 @@ export default function OrderTracking() {
   };
   const currentStatus = statusMeta[order.status];
 
+  const handleCancelOrder = async () => {
+    if (!order) return;
+    setCancelling(true);
+    try {
+      const res = await fetch(`/api/orders/${order.id}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: cancelReason || "Cancelled by customer" }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setOrder(updated);
+        setShowCancelConfirm(false);
+      } else {
+        alert("Could not cancel order. It may have already been accepted or processed.");
+      }
+    } catch {
+      alert("Failed to cancel order. Please check your connection.");
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       {/* Header */}
@@ -322,6 +351,32 @@ export default function OrderTracking() {
                 <p className="mt-1 text-amber-700">
                   We will update this page as soon as your transfer is verified and the kitchen begins preparing your meal.
                 </p>
+                <Button
+                  onClick={() => setShowCancelConfirm(true)}
+                  variant="outline"
+                  size="sm"
+                  className="mt-3 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 font-bold text-xs flex items-center gap-1.5"
+                >
+                  <XCircle className="w-4 h-4" />
+                  Cancel Order
+                </Button>
+              </div>
+            )}
+
+            {/* Browser Notifications Enable Prompt */}
+            {notificationSupported && notificationPermission === "default" && (
+              <div className="mb-4 rounded-xl border border-orange-200 bg-orange-50/60 p-3 flex items-center justify-between text-xs text-orange-950">
+                <div className="flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-orange-500 flex-shrink-0" />
+                  <span>Get browser notifications when order status changes</span>
+                </div>
+                <Button
+                  onClick={requestPermission}
+                  size="sm"
+                  className="bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs h-7 px-3 rounded-lg"
+                >
+                  Enable
+                </Button>
               </div>
             )}
 
@@ -369,7 +424,7 @@ export default function OrderTracking() {
                         {isCancelled && isActive ? "Order Cancelled" : step.label}
                       </p>
                       <p className={`text-xs sm:text-sm ${isActive ? "text-gray-700 font-medium" : "text-gray-500"}`}>
-                        {isCancelled && isActive ? "The order has been cancelled by the spot." : step.desc}
+                        {isCancelled && isActive ? "The order has been cancelled." : step.desc}
                       </p>
                     </div>
                   </div>
@@ -444,6 +499,51 @@ export default function OrderTracking() {
         </div>
 
       </div>
+
+      {/* Cancel Confirmation Modal */}
+      {showCancelConfirm && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl border border-gray-100">
+            <div className="text-center">
+              <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-3">
+                <XCircle className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-black text-gray-900">Cancel This Order?</h3>
+              <p className="text-xs text-gray-500 mt-1">
+                Are you sure you want to cancel order #{order.orderCode || order.id.slice(0, 8)}?
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Reason for cancellation (optional)</label>
+              <input
+                type="text"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="e.g. Ordered by mistake, wrong address"
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-400"
+              />
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <Button
+                onClick={() => setShowCancelConfirm(false)}
+                variant="outline"
+                className="flex-1 font-semibold text-xs py-5"
+              >
+                Keep Order
+              </Button>
+              <Button
+                onClick={handleCancelOrder}
+                disabled={cancelling}
+                className="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold text-xs py-5"
+              >
+                {cancelling ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : "Confirm Cancel"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

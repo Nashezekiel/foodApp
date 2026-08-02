@@ -21,7 +21,7 @@ export interface Meal {
   spicyLevel: number;
   available: boolean;
   description: string;
-  stockStatus: StockStatus;
+  stockStatus?: StockStatus;
 }
 
 export interface AdminNotification {
@@ -82,6 +82,17 @@ export interface RiderLocation {
   lat: number;
   lng: number;
   updatedAt: string;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  address?: string;
+  role: "customer" | "admin" | "rider";
+  vehicleType?: "motorcycle" | "bicycle" | "car";
+  createdAt: string;
 }
 
 export interface DemoResponse {

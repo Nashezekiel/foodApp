@@ -722,8 +722,37 @@ export const db = {
     return true;
   },
   getOrders: () => readDb().orders,
-  getOrderById: (id: string) => readDb().orders.find((o) => o.id === id),
-  getOrderByCode: (code: string) => readDb().orders.find((o) => o.orderCode === code),
+  getOrderById: (id: string) => {
+    const orders = readDb().orders;
+    const lower = id.toLowerCase();
+    return orders.find(
+      (o) =>
+        o.id.toLowerCase() === lower ||
+        (o.orderCode && o.orderCode.toLowerCase() === lower)
+    );
+  },
+  getOrderByCode: (code: string) => {
+    const orders = readDb().orders;
+    const lower = code.toLowerCase();
+    return orders.find(
+      (o) =>
+        (o.orderCode && o.orderCode.toLowerCase() === lower) ||
+        o.id.toLowerCase() === lower
+    );
+  },
+  getOrdersByPhone: (phone: string) => readDb().orders.filter((o) => o.customerPhone === phone),
+  cancelOrder: (id: string, reason?: string) => {
+    const data = readDb();
+    const idx = data.orders.findIndex((o) => o.id === id);
+    if (idx === -1) return null;
+    const cancellable = ["pending_payment", "payment_under_review"];
+    if (!cancellable.includes(data.orders[idx].status)) return null;
+    data.orders[idx].status = "cancelled";
+    if (reason) (data.orders[idx] as any).cancelReason = reason;
+    writeDb(data);
+    broadcastOrderUpdate(id, data.orders[idx]);
+    return data.orders[idx];
+  },
   createOrder: (orderData: Omit<Order, "id" | "createdAt" | "status">) => {
     const data = readDb();
     const newOrder: Order = {
