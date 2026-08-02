@@ -2,6 +2,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { Meal, Order, Rider, RiderLocation, AdminNotification } from "../shared/api";
+import { isSupabaseConfigured, supabase } from "./supabase";
 
 const DB_FILE = process.env.VERCEL
   ? path.join(os.tmpdir(), "zeplynk-db.json")
@@ -684,8 +685,25 @@ function writeDb(data: DatabaseSchema) {
   }
 }
 
+async function getMealsFromSupabase(): Promise<Meal[] | null> {
+  if (!isSupabaseConfigured() || !supabase) return null;
+
+  const { data, error } = await supabase.from("meals").select("*").order("id", { ascending: true });
+  if (error || !data) return null;
+
+  return (data as Meal[]).map((meal) => ({
+    ...meal,
+    available: meal.available ?? true,
+    stockStatus: meal.stockStatus ?? "in_stock",
+  }));
+}
+
 export const db = {
-  getMeals: () => readDb().meals,
+  getMeals: async () => {
+    const fromSupabase = await getMealsFromSupabase();
+    if (fromSupabase) return fromSupabase;
+    return readDb().meals;
+  },
   addMeal: (mealData: Omit<Meal, "id">) => {
     const data = readDb();
     const newMeal: Meal = {

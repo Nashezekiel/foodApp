@@ -19,8 +19,8 @@ export function createServer() {
   });
 
   // Meals CRUD
-  app.get("/api/meals", (_req, res) => {
-    res.json(db.getMeals());
+  app.get("/api/meals", async (_req, res) => {
+    res.json(await db.getMeals());
   });
 
   app.post("/api/meals", (req, res) => {
