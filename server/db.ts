@@ -1,8 +1,11 @@
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { Meal, Order, Rider, RiderLocation, AdminNotification } from "../shared/api";
 
-const DB_FILE = path.join(process.cwd(), "server", "db.json");
+const DB_FILE = process.env.VERCEL
+  ? path.join(os.tmpdir(), "zeplynk-db.json")
+  : path.join(process.cwd(), "server", "db.json");
 
 interface DatabaseSchema {
   meals: Meal[];
@@ -660,12 +663,21 @@ function readDb(): DatabaseSchema {
     return JSON.parse(data) as DatabaseSchema;
   } catch (err) {
     console.error("Error reading db", err);
-    return { meals: [], orders: [], riders: [], riderLocations: {} };
+    return {
+      meals: DEFAULT_MEALS,
+      orders: INITIAL_ORDERS,
+      riders: DEFAULT_RIDERS,
+      riderLocations: {},
+    };
   }
 }
 
 function writeDb(data: DatabaseSchema) {
   try {
+    const dir = path.dirname(DB_FILE);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
     fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), "utf-8");
   } catch (err) {
     console.error("Error writing db", err);
