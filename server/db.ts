@@ -688,14 +688,22 @@ function writeDb(data: DatabaseSchema) {
 async function getMealsFromSupabase(): Promise<Meal[] | null> {
   if (!isSupabaseConfigured() || !supabase) return null;
 
-  const { data, error } = await supabase.from("meals").select("*").order("id", { ascending: true });
-  if (error || !data) return null;
+  try {
+    const { data, error } = await supabase.from("meals").select("*").order("id", { ascending: true });
+    if (error || !data) {
+      if (error) console.error("Supabase getMeals error", error);
+      return null;
+    }
 
-  return (data as Meal[]).map((meal) => ({
-    ...meal,
-    available: meal.available ?? true,
-    stockStatus: meal.stockStatus ?? "in_stock",
-  }));
+    return (data as Meal[]).map((meal) => ({
+      ...meal,
+      available: meal.available ?? true,
+      stockStatus: meal.stockStatus ?? "in_stock",
+    }));
+  } catch (err) {
+    console.error("Supabase getMeals threw", err);
+    return null;
+  }
 }
 
 export const db = {
