@@ -26,7 +26,7 @@ using (true);
 
 insert into public.meals (id, name, category, price, rating, reviews, image, spicyLevel, available, description, stockStatus)
 values
-  (101, 'Semo', 'Swallow', 500, 4.8, 110, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 0, true, 'Fluffy and smooth Semolina swallow, perfectly steamed.', 'in_stock'),
+  (101, 'Semo', 'Swallow', 500, 4.8, 110, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 0, false, 'Fluffy and smooth Semolina swallow, perfectly steamed.', 'finished'),
   (102, 'Amala', 'Swallow', 500, 4.9, 165, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 0, true, 'Traditional dark yam flour swallow, smooth and delicious.', 'in_stock'),
   (103, 'Pounded Yam', 'Swallow', 700, 4.9, 215, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 0, true, 'Fluffy, premium pounded yam, smooth and dense.', 'in_stock'),
   (104, 'Eba (Yellow Garri)', 'Swallow', 400, 4.6, 95, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 0, true, 'Made from premium pan-fried cassava flakes (Garri).', 'in_stock'),
