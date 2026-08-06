@@ -23,18 +23,18 @@ export function createServer() {
     res.json(await db.getMeals());
   });
 
-  app.post("/api/meals", (req, res) => {
+  app.post("/api/meals", async (req, res) => {
     try {
-      const meal = db.addMeal(req.body);
+      const meal = await db.addMeal(req.body);
       res.status(201).json(meal);
     } catch (err: any) {
       res.status(400).json({ error: err.message });
     }
   });
 
-  app.put("/api/meals/:id", (req, res) => {
+  app.put("/api/meals/:id", async (req, res) => {
     const id = parseInt(req.params.id);
-    const updated = db.updateMeal(id, req.body);
+    const updated = await db.updateMeal(id, req.body);
     if (!updated) {
       res.status(404).json({ error: "Meal not found" });
     } else {
@@ -42,9 +42,9 @@ export function createServer() {
     }
   });
 
-  app.delete("/api/meals/:id", (req, res) => {
+  app.delete("/api/meals/:id", async (req, res) => {
     const id = parseInt(req.params.id);
-    const deleted = db.deleteMeal(id);
+    const deleted = await db.deleteMeal(id);
     if (!deleted) {
       res.status(404).json({ error: "Meal not found" });
     } else {
@@ -159,7 +159,7 @@ export function createServer() {
   });
 
   // Update meal stock status (admin only)
-  app.patch("/api/meals/:id/stock", (req, res) => {
+  app.patch("/api/meals/:id/stock", async (req, res) => {
     const id = parseInt(req.params.id);
     const { stockStatus } = req.body;
     const validStatuses = ["in_stock", "low_stock", "finished"];
@@ -169,7 +169,7 @@ export function createServer() {
     }
     // finished = mark unavailable; in_stock/low_stock = keep available
     const available = stockStatus !== "finished";
-    const updated = db.updateMeal(id, { stockStatus, available });
+    const updated = await db.updateMeal(id, { stockStatus, available });
     if (!updated) {
       res.status(404).json({ error: "Meal not found" });
     } else {

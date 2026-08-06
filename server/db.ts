@@ -704,19 +704,36 @@ export const db = {
     if (fromSupabase) return fromSupabase;
     return readDb().meals;
   },
-  addMeal: (mealData: Omit<Meal, "id">) => {
-    const data = readDb();
+  addMeal: async (mealData: Omit<Meal, "id">) => {
+    const existingMeals = (await getMealsFromSupabase()) ?? readDb().meals;
     const newMeal: Meal = {
-      id: data.meals.length > 0 ? Math.max(...data.meals.map((m) => m.id)) + 1 : 1,
+      id: existingMeals.length > 0 ? Math.max(...existingMeals.map((m) => m.id)) + 1 : 1,
       rating: 4.5,
       reviews: 1,
       ...mealData,
     };
-    data.meals.push(newMeal);
-    writeDb(data);
+
+    if (isSupabaseConfigured() && supabase) {
+      const { error } = await supabase.from("meals").insert(newMeal);
+      if (error) throw new Error(error.message);
+    } else {
+      const data = readDb();
+      data.meals.push(newMeal);
+      writeDb(data);
+    }
     return newMeal;
   },
-  updateMeal: (id: number, mealData: Partial<Meal>) => {
+  updateMeal: async (id: number, mealData: Partial<Meal>) => {
+    if (isSupabaseConfigured() && supabase) {
+      const { data, error } = await supabase
+        .from("meals")
+        .update(mealData)
+        .eq("id", id)
+        .select()
+        .maybeSingle();
+      if (error || !data) return null;
+      return data as Meal;
+    }
     const data = readDb();
     const idx = data.meals.findIndex((m) => m.id === id);
     if (idx === -1) return null;
@@ -724,7 +741,11 @@ export const db = {
     writeDb(data);
     return data.meals[idx];
   },
-  deleteMeal: (id: number) => {
+  deleteMeal: async (id: number) => {
+    if (isSupabaseConfigured() && supabase) {
+      const { error } = await supabase.from("meals").delete().eq("id", id);
+      return !error;
+    }
     const data = readDb();
     const idx = data.meals.findIndex((m) => m.id === id);
     if (idx === -1) return false;
