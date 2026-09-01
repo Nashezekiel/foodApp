@@ -30,8 +30,8 @@ export interface SignupData {
   pin?: string;
 }
 
-const ADMIN_PIN = import.meta.env.VITE_ADMIN_PIN || "1234";
-const RIDER_PIN = import.meta.env.VITE_RIDER_PIN || "5678";
+const ADMIN_PIN = (import.meta.env.ADMIN_PIN as string) || (import.meta.env.VITE_ADMIN_PIN as string) || "1234";
+const RIDER_PIN = (import.meta.env.RIDER_PIN as string) || (import.meta.env.VITE_RIDER_PIN as string) || "5678";
 
 export const DEMO_CREDENTIALS = {
   customer: { email: "customer@zeplynk.com", password: "customer123" },
