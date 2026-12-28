@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { Meal } from "@shared/api";
+import { Meal, RestaurantSettings } from "@shared/api";
+import { apiFetch } from "../lib/api";
 
 export interface CartItem {
   mealId: number;
@@ -32,6 +33,8 @@ interface CartContextType {
   subtotal: number;
   deliveryFee: number;
   total: number;
+  deliveryError: string | null;
+  orderingOpen: boolean;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -48,6 +51,16 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ? JSON.parse(saved)
       : { address: "", landmark: "", phone: "", customerName: "", latitude: null, longitude: null };
   });
+  const [settings, setSettings] = useState<RestaurantSettings | null>(null);
+
+  useEffect(() => {
+    apiFetch("/api/restaurant-settings")
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to load restaurant delivery settings.");
+        setSettings(await response.json());
+      })
+      .catch((error) => console.error("Could not load restaurant settings:", error));
+  }, []);
 
   useEffect(() => {
     localStorage.setItem("zeplynk_cart_items", JSON.stringify(cartItems));
@@ -114,22 +127,52 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const subtotal = cartItems.reduce((sum, item) => sum + item.mealPrice * item.quantity, 0);
 
-  // Kaduna city coordinates (restaurant center at 10.5105, 7.4165)
-  // Distance-based delivery fee: ₦250 base + ₦150 per km (approx 0.01 lat/lng degrees = ~1.1km)
+  const hasCoordinates =
+    addressDetails.latitude !== null && addressDetails.longitude !== null;
+  const distanceKm = (lat1: number, lng1: number, lat2: number, lng2: number) => {
+    const radians = (value: number) => (value * Math.PI) / 180;
+    const dLat = radians(lat2 - lat1);
+    const dLng = radians(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(radians(lat1)) *
+        Math.cos(radians(lat2)) *
+        Math.sin(dLng / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+  const deliveryDistance = hasCoordinates && settings
+    ? distanceKm(
+        settings.restaurantLat,
+        settings.restaurantLng,
+        addressDetails.latitude!,
+        addressDetails.longitude!
+      )
+    : null;
+  const deliveryError =
+    deliveryDistance !== null && settings && deliveryDistance > settings.deliveryRadiusKm
+      ? `This address is outside the ${settings.deliveryRadiusKm} km delivery area.`
+      : null;
+
   const calculateDeliveryFee = () => {
     if (subtotal === 0) return 0;
-    if (addressDetails.latitude && addressDetails.longitude) {
-      const restLat = 10.5105;
-      const restLng = 7.4165;
-      const dLat = addressDetails.latitude - restLat;
-      const dLng = addressDetails.longitude - restLng;
-      const distDegrees = Math.sqrt(dLat * dLat + dLng * dLng);
-      const distKm = distDegrees * 111.32; // Approx conversion factor
-      const fee = Math.round(250 + distKm * 150);
-      // Cap delivery fee between ₦300 and ₦1500
-      return Math.max(300, Math.min(1500, Math.round(fee / 50) * 50)); // Round to nearest ₦50
+    if (settings && deliveryDistance !== null) {
+      return Math.max(
+        settings.deliveryMinFee,
+        Math.min(
+          settings.deliveryMaxFee,
+          Math.round(settings.deliveryBaseFee + deliveryDistance * settings.deliveryPerKm)
+        )
+      );
     }
-    return 500; // Flat default fee if location is not detected
+    if (settings) return Math.max(settings.deliveryMinFee, Math.min(settings.deliveryMaxFee, 500));
+    if (hasCoordinates) {
+      const distKm = Math.sqrt(
+        (addressDetails.latitude! - 10.5105) ** 2 +
+          (addressDetails.longitude! - 7.4165) ** 2
+      ) * 111.32;
+      return Math.max(300, Math.min(1500, Math.round((250 + distKm * 150) / 50) * 50));
+    }
+    return 500;
   };
 
   const deliveryFee = calculateDeliveryFee();
@@ -149,6 +192,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         subtotal,
         deliveryFee,
         total,
+        deliveryError,
+        orderingOpen: settings?.isAcceptingOrders ?? true,
       }}
     >
       {children}

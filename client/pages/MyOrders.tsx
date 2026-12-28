@@ -5,6 +5,7 @@ import { Package, MapPin, Clock, ArrowRight, RefreshCw, ShoppingBag, Eye, Rotate
 import { Order, OrderStatus } from "@shared/api";
 import { useCart } from "../hooks/useCart";
 import { useAuth } from "../hooks/useAuth";
+import { apiFetch } from "../lib/api";
 
 const STATUS_META: Record<OrderStatus, { label: string; badgeClass: string; icon: string }> = {
   pending_payment: { label: "Awaiting Payment", badgeClass: "bg-gray-100 text-gray-700", icon: "⏳" },
@@ -26,23 +27,19 @@ export default function MyOrders() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (user?.phone) {
-      fetchOrders(user.phone);
-    } else {
-      setLoading(false);
-    }
+    if (user?.role === "customer") fetchOrders();
+    else setLoading(false);
   }, [user]);
 
-  const fetchOrders = async (phone: string) => {
+  const fetchOrders = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/orders/by-phone/${encodeURIComponent(phone)}`);
-      if (res.ok) {
-        const data = await res.json();
-        // Sort newest first
-        setOrders(data.sort((a: Order, b: Order) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
-      }
-    } catch {
+      const res = await apiFetch("/api/orders/mine");
+      if (!res.ok) throw new Error("Failed to load orders.");
+      const data = await res.json();
+      setOrders(data);
+    } catch (err) {
+      console.error("Error fetching customer orders:", err);
       setError("Failed to load orders. Please check your connection.");
     } finally {
       setLoading(false);
@@ -111,7 +108,7 @@ export default function MyOrders() {
             </p>
           </div>
           <Button
-            onClick={() => fetchOrders(user!.phone!)}
+            onClick={fetchOrders}
             variant="outline"
             size="sm"
             className="flex items-center gap-1.5 text-xs font-semibold border-gray-200"

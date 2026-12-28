@@ -2,8 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, MapPin, Phone, Clock, ArrowLeft, Loader2, Compass, Bell, XCircle } from "lucide-react";
-import { Order, OrderStatus, RiderLocation } from "@shared/api";
+import { Order, OrderStatus, RiderLocation, RestaurantSettings } from "@shared/api";
 import { useOrderNotifications } from "../hooks/useOrderNotifications";
+import { apiFetch } from "../lib/api";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -32,6 +33,14 @@ const riderIcon = L.divIcon({
   iconAnchor: [20, 20],
 });
 
+function createPopupContent(title: string, detail: string) {
+  const content = document.createElement("div");
+  const heading = document.createElement("strong");
+  heading.textContent = title;
+  content.append(heading, document.createElement("br"), document.createTextNode(detail));
+  return content;
+}
+
 const statusSteps: { status: OrderStatus; label: string; desc: string }[] = [
   { status: "pending_payment", label: "Awaiting Payment", desc: "Please complete transfer/checkout" },
   { status: "payment_under_review", label: "Payment Under Review", desc: "Admin verifying payment proof" },
@@ -46,6 +55,10 @@ export default function OrderTracking() {
   const { orderIdOrCode } = useParams<{ orderIdOrCode: string }>();
   const [order, setOrder] = useState<Order | null>(null);
   const [riderLoc, setRiderLoc] = useState<RiderLocation | null>(null);
+  const [restaurantLocation, setRestaurantLocation] = useState({
+    lat: RESTAURANT_LAT,
+    lng: RESTAURANT_LNG,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -59,70 +72,51 @@ export default function OrderTracking() {
   const customerMarkerRef = useRef<L.Marker | null>(null);
   const riderMarkerRef = useRef<L.Marker | null>(null);
 
-  // 1. Resolve order and start SSE Stream
   useEffect(() => {
-    let sse: EventSource | null = null;
+    apiFetch("/api/restaurant-settings")
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Could not load restaurant map location.");
+        const settings: RestaurantSettings = await response.json();
+        setRestaurantLocation({ lat: settings.restaurantLat, lng: settings.restaurantLng });
+      })
+      .catch((settingsError) => console.error("Could not load restaurant map location:", settingsError));
+  }, []);
+
+  // Refresh tracking while this page is open; public tracking uses the secret order code.
+  useEffect(() => {
     let isMounted = true;
 
-    async function initializeTracking() {
+    const refreshTracking = async () => {
       try {
-        let resolvedOrder: Order | null = null;
-
-        // Try getting order by UUID first, then code
-        const res = await fetch(`/api/orders/${orderIdOrCode}`);
-        if (res.ok) {
-          resolvedOrder = await res.json();
-        } else {
-          // If not UUID, try fetching by code
-          const codeRes = await fetch(`/api/orders/code/${orderIdOrCode}`);
-          if (codeRes.ok) {
-            resolvedOrder = await codeRes.json();
-          }
+        const response = await apiFetch(
+          `/api/orders/track/${encodeURIComponent(orderIdOrCode || "")}`
+        );
+        if (!response.ok) {
+          if (response.status === 404) throw new Error("Order not found. Please verify your order code.");
+          throw new Error("Unable to refresh order tracking.");
         }
-
-        if (!resolvedOrder) {
-          if (isMounted) {
-            setError("Order not found. Please verify the URL or code.");
-            setLoading(false);
-          }
-          return;
-        }
-
+        const payload: { order: Order; location: RiderLocation | null } = await response.json();
         if (isMounted) {
-          setOrder(resolvedOrder);
+          setOrder(payload.order);
+          setRiderLoc(payload.location);
+          setError("");
           setLoading(false);
         }
-
-        // Establish Server-Sent Events (SSE) link
-        sse = new EventSource(`/api/orders/${resolvedOrder.id}/tracking-stream`);
-        
-        sse.onmessage = (event) => {
-          const payload = JSON.parse(event.data);
-          if (isMounted) {
-            setOrder(payload.order);
-            setRiderLoc(payload.location);
-          }
-        };
-
-        sse.onerror = (err) => {
-          console.error("SSE connection error", err);
-          // Try reconnecting after delay
-        };
-
       } catch (err) {
-        console.error("Failed to load tracking data", err);
+        console.error("Failed to refresh tracking data:", err);
         if (isMounted) {
-          setError("Failed to load order. Check your internet connection.");
+          setError(err instanceof Error ? err.message : "Failed to load order tracking.");
           setLoading(false);
         }
       }
-    }
+    };
 
-    initializeTracking();
+    refreshTracking();
+    const interval = window.setInterval(refreshTracking, 8000);
 
     return () => {
       isMounted = false;
-      if (sse) sse.close();
+      window.clearInterval(interval);
     };
   }, [orderIdOrCode]);
 
@@ -130,44 +124,53 @@ export default function OrderTracking() {
   useEffect(() => {
     if (!order) return;
 
-    const custLat = order.deliveryLat || RESTAURANT_LAT;
-    const custLng = order.deliveryLng || RESTAURANT_LNG;
+    const custLat = order.deliveryLat ?? restaurantLocation.lat;
+    const custLng = order.deliveryLng ?? restaurantLocation.lng;
 
     // Create Map if it doesn't exist
     if (!mapRef.current) {
-      const map = L.map("tracking-map").setView([RESTAURANT_LAT, RESTAURANT_LNG], 13);
+      const map = L.map("tracking-map").setView([restaurantLocation.lat, restaurantLocation.lng], 13);
       mapRef.current = map;
 
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: '&copy; OpenStreetMap contributors',
       }).addTo(map);
 
-      // Fixed Restaurant Pin
-      restaurantMarkerRef.current = L.marker([RESTAURANT_LAT, RESTAURANT_LNG], { icon: restaurantIcon })
+      restaurantMarkerRef.current = L.marker([restaurantLocation.lat, restaurantLocation.lng], { icon: restaurantIcon })
         .addTo(map)
         .bindPopup("<b>Zeplynk Eats Kitchen</b><br/>Preps and packaging");
+    } else if (restaurantMarkerRef.current) {
+      restaurantMarkerRef.current.setLatLng([restaurantLocation.lat, restaurantLocation.lng]);
+    }
 
-      // Customer Pin
-      if (order.deliveryLat && order.deliveryLng) {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (order.deliveryLat !== undefined && order.deliveryLng !== undefined) {
+      if (!customerMarkerRef.current) {
         customerMarkerRef.current = L.marker([custLat, custLng], { icon: customerIcon })
           .addTo(map)
-          .bindPopup(`<b>Your Address</b><br/>${order.deliveryAddress}`);
+          .bindPopup(createPopupContent("Your Address", order.deliveryAddress));
+      } else {
+        customerMarkerRef.current.setLatLng([custLat, custLng]);
       }
-
-      // Zoom to fit restaurant and customer
-      const bounds = L.latLngBounds([
-        [RESTAURANT_LAT, RESTAURANT_LNG],
-        [custLat, custLng],
-      ]);
-      map.fitBounds(bounds, { padding: [40, 40] });
+    } else if (customerMarkerRef.current) {
+      map.removeLayer(customerMarkerRef.current);
+      customerMarkerRef.current = null;
     }
+
+    const bounds = L.latLngBounds([
+      [restaurantLocation.lat, restaurantLocation.lng],
+      [custLat, custLng],
+    ]);
+    map.fitBounds(bounds, { padding: [40, 40] });
 
     // Update or Create Rider Marker
     if (order.status === "out_for_delivery" && riderLoc) {
       if (!riderMarkerRef.current) {
         riderMarkerRef.current = L.marker([riderLoc.lat, riderLoc.lng], { icon: riderIcon })
-          .addTo(mapRef.current)
-          .bindPopup(`<b>Dispatch: ${order.riderName || "Rider"}</b><br/>En route!`);
+          .addTo(map)
+          .bindPopup(createPopupContent(`Dispatch: ${order.riderName || "Rider"}`, "En route!"));
       } else {
         riderMarkerRef.current.setLatLng([riderLoc.lat, riderLoc.lng]);
       }
@@ -177,15 +180,15 @@ export default function OrderTracking() {
         [riderLoc.lat, riderLoc.lng],
         [custLat, custLng],
       ]);
-      mapRef.current.fitBounds(riderBounds, { padding: [50, 50] });
+      map.fitBounds(riderBounds, { padding: [50, 50] });
     } else {
       // Remove rider marker if not out for delivery
-      if (riderMarkerRef.current && mapRef.current) {
-        mapRef.current.removeLayer(riderMarkerRef.current);
+      if (riderMarkerRef.current) {
+        map.removeLayer(riderMarkerRef.current);
         riderMarkerRef.current = null;
       }
     }
-  }, [order, riderLoc]);
+  }, [order, riderLoc, restaurantLocation]);
 
   // Calculate live remaining distance and ETA
   const getEtaInfo = () => {
@@ -290,9 +293,12 @@ export default function OrderTracking() {
     if (!order) return;
     setCancelling(true);
     try {
-      const res = await fetch(`/api/orders/${order.id}/cancel`, {
+      const res = await apiFetch(`/api/orders/${order.id}/cancel`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Order-Code": order.orderCode || "",
+        },
         body: JSON.stringify({ reason: cancelReason || "Cancelled by customer" }),
       });
       if (res.ok) {

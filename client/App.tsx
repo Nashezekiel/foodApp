@@ -1,5 +1,6 @@
 import "./global.css";
 
+import { useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { createRoot } from "react-dom/client";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -21,28 +22,41 @@ import AdminOrders from "./pages/AdminOrders";
 import AdminMenu from "./pages/AdminMenu";
 import AdminRiders from "./pages/AdminRiders";
 import AdminAnalytics from "./pages/AdminAnalytics";
+import AdminKitchen from "./pages/AdminKitchen";
+import AdminSettings from "./pages/AdminSettings";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Pricing from "./pages/Pricing";
 import NotFound from "./pages/NotFound";
 import AuthGuard from "./components/AuthGuard";
 import MobileNav from "./components/MobileNav";
+import NetworkStatus from "./components/NetworkStatus";
 import Navbar from "./components/Navbar";
 import { CartProvider } from "./hooks/useCart";
 import { AuthProvider } from "./hooks/useAuth";
 
 const queryClient = new QueryClient();
 
-const App = () => (
-  <QueryClientProvider client={queryClient}>
+const App = () => {
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
+        console.error("Service worker registration failed.", error);
+      });
+    }
+  }, []);
+
+  return (
+    <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
       <Sonner />
       <AuthProvider>
         <CartProvider>
           <BrowserRouter>
+            <NetworkStatus />
             <Navbar />
-            <main className="min-h-screen pb-20 md:pb-0">
+            <main className="min-h-screen pb-24 md:pb-0">
               <Routes>
                 <Route path="/" element={<Index />} />
                 <Route path="/menu" element={<Menu />} />
@@ -109,6 +123,22 @@ const App = () => (
                     </AuthGuard>
                   }
                 />
+                <Route
+                  path="/admin/kitchen"
+                  element={
+                    <AuthGuard role="admin">
+                      <AdminKitchen />
+                    </AuthGuard>
+                  }
+                />
+                <Route
+                  path="/admin/settings"
+                  element={
+                    <AuthGuard role="admin">
+                      <AdminSettings />
+                    </AuthGuard>
+                  }
+                />
 
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
@@ -119,7 +149,8 @@ const App = () => (
         </CartProvider>
       </AuthProvider>
     </TooltipProvider>
-  </QueryClientProvider>
-);
+    </QueryClientProvider>
+  );
+};
 
 createRoot(document.getElementById("root")!).render(<App />);

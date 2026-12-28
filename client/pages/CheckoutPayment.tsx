@@ -1,13 +1,23 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Upload, CreditCard, Landmark, ArrowLeft, Loader2, CheckCircle2 } from "lucide-react";
 import { useCart } from "../hooks/useCart";
+import { apiFetch } from "../lib/api";
 
 type PaymentMethod = "paystack" | "bank_transfer" | null;
 
 export default function CheckoutPayment() {
-  const { cartItems, addressDetails, subtotal, deliveryFee, total, clearCart } = useCart();
+  const {
+    cartItems,
+    addressDetails,
+    subtotal,
+    deliveryFee,
+    total,
+    clearCart,
+    deliveryError,
+    orderingOpen,
+  } = useCart();
   const navigate = useNavigate();
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(null);
@@ -15,6 +25,7 @@ export default function CheckoutPayment() {
   const [proofBase64, setProofBase64] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const idempotencyKey = useRef<string | null>(null);
 
   useEffect(() => {
     if (cartItems.length === 0) {
@@ -63,25 +74,33 @@ export default function CheckoutPayment() {
         deliveryLng: addressDetails.longitude,
         landmark: addressDetails.landmark,
       };
+      idempotencyKey.current ||= crypto.randomUUID();
 
       // 1. Create order
-      const orderRes = await fetch("/api/orders", {
+      const orderRes = await apiFetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey.current,
+        },
         body: JSON.stringify(orderPayload),
       });
 
       if (!orderRes.ok) {
-        throw new Error("Failed to submit order. Please try again.");
+        const response = await orderRes.json().catch(() => ({}));
+        throw new Error(response.error || "Failed to submit order. Please try again.");
       }
 
       const createdOrder = await orderRes.json();
 
       // 2. If Bank Transfer, upload proof
       if (paymentMethod === "bank_transfer" && proofBase64) {
-        const uploadRes = await fetch(`/api/orders/${createdOrder.id}/upload-proof`, {
+        const uploadRes = await apiFetch(`/api/orders/${createdOrder.id}/upload-proof`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "X-Order-Code": createdOrder.orderCode,
+          },
           body: JSON.stringify({ proofData: proofBase64 }),
         });
 
@@ -103,7 +122,7 @@ export default function CheckoutPayment() {
         })
       );
       
-      navigate(`/order-confirmation/${createdOrder.id}`);
+      navigate(`/order-confirmation/${encodeURIComponent(createdOrder.orderCode)}`);
     } catch (err: any) {
       console.error(err);
       setErrorMessage(err.message || "An unexpected error occurred.");
@@ -113,7 +132,9 @@ export default function CheckoutPayment() {
   };
 
   const isFormValid =
-    paymentMethod === "paystack" || (paymentMethod === "bank_transfer" && proofBase64);
+    (paymentMethod === "paystack" || (paymentMethod === "bank_transfer" && proofBase64)) &&
+    orderingOpen &&
+    !deliveryError;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -153,6 +174,16 @@ export default function CheckoutPayment() {
           {errorMessage && (
             <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800 font-semibold">
               {errorMessage}
+            </div>
+          )}
+          {!orderingOpen && (
+            <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+              The restaurant is temporarily not accepting new orders.
+            </div>
+          )}
+          {deliveryError && (
+            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
+              {deliveryError}
             </div>
           )}
 

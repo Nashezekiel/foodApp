@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, MapPin, Package, ArrowRight, Clock, Copy, Check, Loader2 } from "lucide-react";
 import { Order } from "@shared/api";
+import { apiFetch } from "../lib/api";
 
 export default function OrderConfirmation() {
   const { orderId } = useParams<{ orderId: string }>();
@@ -13,10 +14,10 @@ export default function OrderConfirmation() {
 
   useEffect(() => {
     if (!orderId) return;
-    fetch(`/api/orders/${orderId}`)
+    apiFetch(`/api/orders/track/${encodeURIComponent(orderId)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        setOrder(data);
+        setOrder(data?.order ?? null);
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -204,7 +205,7 @@ export default function OrderConfirmation() {
         {/* CTA Buttons */}
         <div className="flex flex-col sm:flex-row gap-3">
           <Link
-            to={`/order-tracking/${order.orderCode || order.id}`}
+            to={`/order-tracking/${encodeURIComponent(order.orderCode || "")}`}
             className="flex-1"
           >
             <Button className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl py-6 flex items-center justify-center gap-2 text-sm shadow-md shadow-orange-100">

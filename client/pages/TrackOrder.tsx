@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Search, MapPin, Package, ArrowRight, Clock, CheckCircle2, X, RefreshCw } from "lucide-react";
 import { Order, OrderStatus } from "@shared/api";
+import { apiFetch } from "../lib/api";
 
 const STATUS_META: Record<OrderStatus, { label: string; badgeClass: string }> = {
   pending_payment: { label: "Awaiting Payment", badgeClass: "bg-gray-100 text-gray-700" },
@@ -27,17 +28,18 @@ export default function TrackOrder() {
     if (!stored) return;
     try {
       const parsed = JSON.parse(stored);
-      if (parsed.id) {
+      if (parsed.orderCode) {
         setLoadingLatest(true);
-        fetch(`/api/orders/${parsed.id}`)
+        apiFetch(`/api/orders/track/${encodeURIComponent(parsed.orderCode)}`)
           .then((r) => (r.ok ? r.json() : null))
-          .then((order) => {
-            if (order) {
+          .then((result) => {
+            if (result?.order) {
+              const order = result.order as Order;
               setLatestOrder(order);
               localStorage.setItem("latestOrder", JSON.stringify(order));
             }
           })
-          .catch(() => {})
+          .catch((err) => console.error("Could not refresh latest order:", err))
           .finally(() => setLoadingLatest(false));
       }
     } catch {
@@ -49,11 +51,11 @@ export default function TrackOrder() {
     e.preventDefault();
     const trimmed = code.trim();
     if (!trimmed) {
-      setError("Please enter an order code or ID.");
+      setError("Please enter your order code.");
       return;
     }
     setError("");
-    navigate(`/order-tracking/${trimmed}`);
+    navigate(`/order-tracking/${encodeURIComponent(trimmed)}`);
   };
 
   return (
@@ -69,7 +71,7 @@ export default function TrackOrder() {
             Track Your Order
           </h1>
           <p className="text-sm text-gray-500 mt-2 max-w-sm mx-auto">
-            Enter your order code or order ID to see live status and GPS tracking.
+            Enter your order code to see status and delivery tracking.
           </p>
         </div>
 
@@ -78,14 +80,14 @@ export default function TrackOrder() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-                Order Code / Order ID
+                Order Code
               </label>
               <div className="flex gap-3">
                 <input
                   type="text"
                   value={code}
                   onChange={(e) => { setCode(e.target.value); setError(""); }}
-                  placeholder="e.g. ZLK-1838 or order_abc123"
+                  placeholder="e.g. ZLK-0123ABCD..."
                   className="flex-1 px-4 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent bg-gray-50 focus:bg-white transition-all font-mono"
                 />
                 <Button
@@ -107,8 +109,7 @@ export default function TrackOrder() {
             <div className="flex items-start gap-2 p-3 bg-orange-50 border border-orange-100 rounded-xl text-xs text-orange-800">
               <MapPin className="w-4 h-4 flex-shrink-0 mt-0.5" />
               <p>
-                Your <strong>Order Code</strong> (e.g. <code className="font-mono bg-orange-100 px-1 rounded">ZLK-1838</code>) is shown on your
-                order confirmation page and in your email. You can also use the full Order ID.
+                Your <strong>Order Code</strong> is shown on the order confirmation page. Keep it private; it is used to access tracking.
               </p>
             </div>
           </form>
@@ -172,7 +173,7 @@ export default function TrackOrder() {
               </div>
 
               <Link
-                to={`/order-tracking/${latestOrder.orderCode || latestOrder.id}`}
+                to={`/order-tracking/${encodeURIComponent(latestOrder.orderCode || "")}`}
               >
                 <Button className="w-full mt-2 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-sm">
                   <CheckCircle2 className="w-4 h-4" />

@@ -1,425 +1,223 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { QrCode, MapPin, Navigation, CheckCircle2, Phone, Bike, RefreshCw, AlertCircle } from "lucide-react";
-import { Order, Rider } from "@shared/api";
-
-// Restaurant location Kaduna
-const RESTAURANT_LAT = 10.5105;
-const RESTAURANT_LNG = 7.4165;
+import { Bike, Loader2, MapPin, Navigation, Phone, RefreshCw } from "lucide-react";
+import { Order, OrderStatus, Rider } from "@shared/api";
+import { apiFetch } from "../lib/api";
+import { useAuth } from "../hooks/useAuth";
 
 export default function RiderDashboard() {
-  const [riders, setRiders] = useState<Rider[]>([]);
-  const [selectedRiderId, setSelectedRiderId] = useState<string>("");
-  const [activeOrders, setActiveOrders] = useState<Order[]>([]);
-  const [loadingOrders, setLoadingOrders] = useState(false);
-  const [scanCode, setScanCode] = useState("");
-  const [scanError, setScanError] = useState("");
-  const [scanSuccess, setScanSuccess] = useState("");
-  const [simulatingOrderId, setSimulatingOrderId] = useState<string | null>(null);
-  const [simIntervalId, setSimIntervalId] = useState<number | null>(null);
-  const [simLat, setSimLat] = useState<number>(RESTAURANT_LAT);
-  const [simLng, setSimLng] = useState<number>(RESTAURANT_LNG);
-  const [simProgress, setSimProgress] = useState(0); // 0 to 100%
+  const { logout } = useAuth();
+  const [rider, setRider] = useState<Rider | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyOrder, setBusyOrder] = useState<string | null>(null);
+  const [sharingLocation, setSharingLocation] = useState(false);
+  const [error, setError] = useState("");
+  const watchId = useRef<number | null>(null);
 
-  // 1. Fetch available riders and select first by default
-  useEffect(() => {
-    fetch("/api/riders")
-      .then((res) => res.json())
-      .then((data) => {
-        setRiders(data);
-        if (data.length > 0) {
-          setSelectedRiderId(data[0].id);
-        }
-      })
-      .catch((err) => console.error("Error fetching riders:", err));
+  const refresh = useCallback(async () => {
+    try {
+      const [riderResponse, ordersResponse] = await Promise.all([
+        apiFetch("/api/rider/me"),
+        apiFetch("/api/rider/orders"),
+      ]);
+      if (!riderResponse.ok || !ordersResponse.ok) {
+        throw new Error("Could not load your rider account or delivery queue.");
+      }
+      setRider(await riderResponse.json());
+      setOrders(await ordersResponse.json());
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load your delivery queue.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // 2. Fetch assigned orders when selected rider changes
-  const fetchRiderOrders = () => {
-    if (!selectedRiderId) return;
-    setLoadingOrders(true);
-    fetch("/api/orders")
-      .then((res) => res.json())
-      .then((orders: Order[]) => {
-        // Filter orders assigned to this rider that are not yet delivered/cancelled
-        const filtered = orders.filter(
-          (o) =>
-            o.riderId === selectedRiderId &&
-            o.status !== "delivered" &&
-            o.status !== "cancelled"
-        );
-        setActiveOrders(filtered);
-        setLoadingOrders(false);
-      })
-      .catch((err) => {
-        console.error("Error fetching rider orders:", err);
-        setLoadingOrders(false);
-      });
-  };
-
   useEffect(() => {
-    fetchRiderOrders();
-    // Clean up simulation if rider changes
-    stopSimulation();
-  }, [selectedRiderId]);
-
-  // Clean up timers on unmount
-  useEffect(() => {
+    refresh();
+    const interval = window.setInterval(refresh, 10000);
     return () => {
-      if (simIntervalId) clearInterval(simIntervalId);
+      window.clearInterval(interval);
+      if (watchId.current !== null) navigator.geolocation?.clearWatch(watchId.current);
     };
-  }, [simIntervalId]);
+  }, [refresh]);
 
-  // Simulate scanning the order QR code
-  const handleQrScan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setScanError("");
-    setScanSuccess("");
-    if (!scanCode.trim()) return;
+  const stopLocationSharing = () => {
+    if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current);
+    watchId.current = null;
+    setSharingLocation(false);
+  };
 
+  const startLocationSharing = () => {
+    setError("");
+    if (!navigator.geolocation) {
+      setError("This device does not support live location.");
+      return;
+    }
+    if (watchId.current !== null) return;
+
+    watchId.current = navigator.geolocation.watchPosition(
+      async ({ coords }) => {
+        try {
+          const response = await apiFetch("/api/rider/location", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ lat: coords.latitude, lng: coords.longitude }),
+          });
+          if (!response.ok) {
+            const body = await response.json();
+            throw new Error(body.error || "Location update was rejected.");
+          }
+          setError("");
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Could not update location.");
+        }
+      },
+      (geoError) => {
+        setError(geoError.message || "Location permission is required to share your route.");
+        stopLocationSharing();
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+    );
+    setSharingLocation(true);
+  };
+
+  const updateStatus = async (order: Order, status: OrderStatus) => {
+    setBusyOrder(order.id);
+    setError("");
     try {
-      const res = await fetch(`/api/orders/code/${scanCode.trim().toUpperCase()}`);
-      if (!res.ok) {
-        throw new Error("Invalid order QR code. Order not found.");
-      }
-
-      const order: Order = await res.json();
-      if (order.riderId !== selectedRiderId) {
-        throw new Error(`This order is assigned to another rider: ${order.riderName || "Unknown"}`);
-      }
-
-      if (order.status !== "assigned_to_rider") {
-        throw new Error(`Order is currently in status: ${order.status.replace(/_/g, " ")}. Cannot scan.`);
-      }
-
-      // Flip status to out_for_delivery
-      const statusRes = await fetch(`/api/orders/${order.id}/status`, {
+      const response = await apiFetch(`/api/orders/${order.id}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "out_for_delivery" }),
+        body: JSON.stringify({ status }),
       });
-
-      if (!statusRes.ok) {
-        throw new Error("Failed to update status to out for delivery.");
-      }
-
-      setScanSuccess(`✓ Order #${scanCode.toUpperCase()} successfully scanned! You are now out for delivery.`);
-      setScanCode("");
-      fetchRiderOrders();
-    } catch (err: any) {
-      setScanError(err.message || "Scanning failed.");
-    }
-  };
-
-  // Start route coordinates simulation
-  const startSimulation = (order: Order) => {
-    if (simIntervalId) {
-      clearInterval(simIntervalId);
-    }
-
-    setSimulatingOrderId(order.id);
-    setSimProgress(0);
-    setSimLat(RESTAURANT_LAT);
-    setSimLng(RESTAURANT_LNG);
-
-    const targetLat = order.deliveryLat || RESTAURANT_LAT;
-    const targetLng = order.deliveryLng || RESTAURANT_LNG;
-
-    // Send initial location
-    sendLocationUpdate(selectedRiderId, RESTAURANT_LAT, RESTAURANT_LNG);
-
-    const steps = 15;
-    let currentStep = 0;
-
-    const interval = window.setInterval(() => {
-      currentStep++;
-      const progressPercent = Math.round((currentStep / steps) * 100);
-      setSimProgress(progressPercent);
-
-      // Linear interpolation between restaurant and customer
-      const lat = RESTAURANT_LAT + (targetLat - RESTAURANT_LAT) * (currentStep / steps);
-      const lng = RESTAURANT_LNG + (targetLng - RESTAURANT_LNG) * (currentStep / steps);
-      setSimLat(lat);
-      setSimLng(lng);
-
-      sendLocationUpdate(selectedRiderId, lat, lng);
-
-      if (currentStep >= steps) {
-        clearInterval(interval);
-        setSimIntervalId(null);
-      }
-    }, 3000); // Send coordinates update every 3 seconds
-
-    setSimIntervalId(interval);
-  };
-
-  const stopSimulation = () => {
-    if (simIntervalId) {
-      clearInterval(simIntervalId);
-      setSimIntervalId(null);
-    }
-    setSimulatingOrderId(null);
-    setSimProgress(0);
-  };
-
-  const sendLocationUpdate = (riderId: string, lat: number, lng: number) => {
-    fetch(`/api/riders/${riderId}/location`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lat, lng }),
-    }).catch((err) => console.error("Error updating location:", err));
-  };
-
-  // Mark delivery complete
-  const handleDeliverComplete = async (orderId: string) => {
-    stopSimulation();
-    try {
-      const res = await fetch(`/api/orders/${orderId}/status`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "delivered" }),
-      });
-
-      if (res.ok) {
-        fetchRiderOrders();
-      }
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Order status could not be updated.");
+      await refresh();
     } catch (err) {
-      console.error("Error marking delivered:", err);
+      setError(err instanceof Error ? err.message : "Order status could not be updated.");
+    } finally {
+      setBusyOrder(null);
     }
   };
 
-  const activeRider = riders.find((r) => r.id === selectedRiderId);
+  const hasDeliveryInProgress = orders.some((order) => order.status === "out_for_delivery");
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white flex flex-col">
-      {/* Header */}
-      <header className="border-b border-gray-800 bg-gray-950 p-4">
-        <div className="max-w-md mx-auto flex items-center justify-between">
+    <div className="min-h-screen bg-gray-950 text-white">
+      <header className="border-b border-gray-800 bg-gray-900">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-4">
           <div className="flex items-center gap-2">
-            <Bike className="w-6 h-6 text-orange-500" />
-            <h1 className="text-lg font-bold">Rider Portal</h1>
+            <Bike className="h-6 w-6 text-orange-500" />
+            <h1 className="font-bold">Rider portal</h1>
           </div>
-          
-          {/* Select Persona Switcher */}
-          <select
-            value={selectedRiderId}
-            onChange={(e) => setSelectedRiderId(e.target.value)}
-            className="bg-gray-800 border border-gray-700 text-xs rounded-lg px-2.5 py-1.5 focus:ring-orange-500 focus:border-orange-500"
-          >
-            {riders.map((r) => (
-              <option key={r.id} value={r.id}>
-                👤 {r.name}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void logout()}>Sign out</Button>
+          </div>
         </div>
       </header>
 
-      {/* Main Panel */}
-      <main className="max-w-md w-full mx-auto px-4 py-6 flex-1 space-y-6">
-        
-        {/* Rider Status Summary */}
-        {activeRider && (
-          <div className="bg-gray-950 rounded-xl border border-gray-800 p-4 flex justify-between items-center shadow-md">
+      <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
+        {rider && (
+          <section className="flex items-center justify-between rounded-2xl border border-gray-800 bg-gray-900 p-4">
             <div>
-              <p className="text-gray-400 text-xs">Rider Name</p>
-              <h2 className="text-base font-bold text-gray-100">{activeRider.name}</h2>
-              <p className="text-[10px] text-gray-500 font-mono mt-0.5">{activeRider.phone}</p>
+              <p className="text-xs text-gray-400">Signed in as</p>
+              <h2 className="font-bold">{rider.name}</h2>
+              <a className="text-xs text-gray-400" href={`tel:${rider.phone}`}>{rider.phone}</a>
             </div>
-            <div className="text-right">
-              <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                activeRider.status === "on_delivery" ? "bg-orange-900/50 text-orange-400" : "bg-green-900/50 text-green-400"
-              }`}>
-                {activeRider.status === "on_delivery" ? "On Duty" : "Available"}
-              </span>
-            </div>
-          </div>
+            <span className="rounded-full bg-green-900/60 px-3 py-1 text-xs font-semibold text-green-300">
+              {rider.status === "on_delivery" ? "On delivery" : rider.status}
+            </span>
+          </section>
         )}
 
-        {/* QR Code Scanner Emulator */}
-        <div className="bg-gray-950 rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4 shadow-md">
-          <div className="flex items-center gap-2 border-b border-gray-800 pb-2">
-            <QrCode className="w-5 h-5 text-orange-500" />
-            <h3 className="font-bold text-sm">Simulate QR Pickup Scan</h3>
+        {error && <div role="alert" className="rounded-xl border border-red-800 bg-red-950/60 p-3 text-sm text-red-200">{error}</div>}
+
+        <section className="rounded-2xl border border-gray-800 bg-gray-900 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-bold">Live location</h2>
+              <p className="mt-1 text-xs text-gray-400">
+                Share GPS while delivering. Keep this page open; background location depends on device/browser support.
+              </p>
+            </div>
+            <Navigation className={`h-5 w-5 shrink-0 ${sharingLocation ? "animate-pulse text-orange-400" : "text-gray-500"}`} />
           </div>
-
-          {scanError && (
-            <div className="bg-red-950/40 border border-red-800 rounded-lg p-2.5 flex gap-2 items-start text-xs text-red-300">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-              <span>{scanError}</span>
-            </div>
-          )}
-
-          {scanSuccess && (
-            <div className="bg-green-950/40 border border-green-800 rounded-lg p-2.5 text-xs text-green-300">
-              {scanSuccess}
-            </div>
-          )}
-
-          <form onSubmit={handleQrScan} className="flex gap-2">
-            <input
-              type="text"
-              value={scanCode}
-              onChange={(e) => setScanCode(e.target.value)}
-              placeholder="Enter Order Code (e.g. ZLK-1234)"
-              className="flex-1 bg-gray-900 border border-gray-700 text-xs rounded-lg px-3 py-2 focus:ring-orange-500 focus:border-orange-500 placeholder-gray-500 uppercase"
-            />
-            <Button type="submit" className="bg-orange-500 hover:bg-orange-600 text-white text-xs px-3">
-              Scan
+          {sharingLocation ? (
+            <Button className="mt-4 w-full bg-red-700 hover:bg-red-800" onClick={stopLocationSharing}>
+              Stop sharing location
             </Button>
-          </form>
-
-          {/* Quick-fill helper */}
-          {activeOrders.some((o) => o.status === "assigned_to_rider") && (
-            <div className="pt-2">
-              <p className="text-[10px] text-gray-400 mb-1.5 font-medium">Quick Scan Shortcut:</p>
-              {activeOrders
-                .filter((o) => o.status === "assigned_to_rider")
-                .map((o) => (
-                  <button
-                    key={o.id}
-                    onClick={() => setScanCode(o.orderCode || "")}
-                    className="text-[10px] bg-gray-900 border border-gray-700 text-orange-400 font-semibold px-2 py-1 rounded hover:bg-gray-800 mr-2 mb-2"
-                  >
-                    ⚡ Auto-Fill {o.orderCode}
-                  </button>
-                ))}
-            </div>
-          )}
-        </div>
-
-        {/* Assigned Orders Queue */}
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
-            <h3 className="font-bold text-sm uppercase tracking-wider text-gray-400">My Deliveries</h3>
-            <button
-              onClick={fetchRiderOrders}
-              className="p-1 hover:bg-gray-800 rounded-full text-gray-400 hover:text-white transition-colors"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
-          </div>
-
-          {loadingOrders ? (
-            <p className="text-xs text-gray-500 text-center py-6">Checking queue...</p>
-          ) : activeOrders.length === 0 ? (
-            <div className="bg-gray-950 rounded-xl border border-gray-800 p-6 text-center shadow-md">
-              <p className="text-xs text-gray-500 font-medium">No orders currently assigned to you.</p>
-              <p className="text-[10px] text-gray-600 mt-1">Admin will assign orders from the dashboard.</p>
-            </div>
           ) : (
-            <div className="space-y-4">
-              {activeOrders.map((order) => {
-                const isPreparing = order.status === "preparing" || order.status === "payment_confirmed";
-                const isAssigned = order.status === "assigned_to_rider";
-                const isOut = order.status === "out_for_delivery";
-
-                return (
-                  <div key={order.id} className="bg-gray-950 rounded-xl border border-gray-800 p-4 space-y-4 shadow-md">
-                    <div className="flex justify-between items-start border-b border-gray-800 pb-2">
-                      <div>
-                        <span className="text-[10px] bg-orange-950 text-orange-400 font-bold px-2 py-0.5 rounded">
-                          {order.orderCode || "PENDING PAYMENT"}
-                        </span>
-                        <h4 className="font-bold text-sm mt-1.5">{order.customerName}</h4>
-                      </div>
-                      <span className="text-[10px] font-semibold bg-gray-800 text-gray-300 px-2 py-0.5 rounded capitalize">
-                        {order.status.replace(/_/g, " ")}
-                      </span>
-                    </div>
-
-                    <div className="space-y-2 text-xs text-gray-300">
-                      <div className="flex gap-2">
-                        <MapPin className="w-4 h-4 text-gray-500 flex-shrink-0" />
-                        <div>
-                          <p className="text-gray-400 text-[10px]">Delivery Address</p>
-                          <p className="font-medium">{order.deliveryAddress}</p>
-                          {order.landmark && (
-                            <p className="text-[10px] text-gray-500">Landmark: {order.landmark}</p>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <Phone className="w-4 h-4 text-gray-500 flex-shrink-0" />
-                        <div>
-                          <p className="text-gray-400 text-[10px]">Customer Phone</p>
-                          <p className="font-medium">{order.customerPhone}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Simulation Console */}
-                    {isOut && (
-                      <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 space-y-3 shadow-inner">
-                        <div className="flex justify-between items-center flex-wrap gap-1">
-                          <span className="text-[10px] font-bold text-orange-400 uppercase flex items-center gap-1">
-                            <Navigation className="w-3 h-3 animate-pulse" />
-                            Live GPS Broadcaster
-                          </span>
-                          <span className="text-[10px] font-semibold text-gray-400">
-                            {simulatingOrderId === order.id ? `Broadcasting: ${simProgress}%` : "Idle"}
-                          </span>
-                        </div>
-
-                        {/* Progress Bar */}
-                        {simulatingOrderId === order.id && (
-                          <div className="w-full bg-gray-800 rounded-full h-1.5">
-                            <div
-                              className="bg-orange-500 h-1.5 rounded-full transition-all duration-300"
-                              style={{ width: `${simProgress}%` }}
-                            />
-                          </div>
-                        )}
-
-                        <div className="flex gap-2">
-                          {simulatingOrderId !== order.id ? (
-                            <Button
-                              onClick={() => startSimulation(order)}
-                              className="flex-1 bg-orange-600 hover:bg-orange-700 text-white text-xs h-8 font-semibold"
-                            >
-                              Simulate Route Broadcast
-                            </Button>
-                          ) : (
-                            <Button
-                              onClick={stopSimulation}
-                              variant="outline"
-                              className="flex-1 bg-red-950 border-red-800 text-red-200 text-xs h-8 font-semibold"
-                            >
-                              Stop Broadcast
-                            </Button>
-                          )}
-                          <Button
-                            onClick={() => handleDeliverComplete(order.id)}
-                            className="bg-green-600 hover:bg-green-700 text-white text-xs h-8 font-semibold"
-                          >
-                            Force Deliver
-                          </Button>
-                        </div>
-
-                        {simulatingOrderId === order.id && (
-                          <div className="text-[10px] text-gray-500 flex justify-between">
-                            <span>Lat: {simLat.toFixed(5)}</span>
-                            <span>Lng: {simLng.toFixed(5)}</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Step guidance */}
-                    {isAssigned && (
-                      <div className="bg-orange-950/20 border border-orange-900/50 rounded-lg p-2.5 text-[10px] text-orange-400 flex items-center gap-2">
-                        <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-                        <span>Please enter the order code <b>{order.orderCode}</b> in the scanner above to initiate pick-up.</span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <Button
+              className="mt-4 w-full bg-orange-600 hover:bg-orange-700"
+              onClick={startLocationSharing}
+              disabled={!hasDeliveryInProgress}
+            >
+              Share live location
+            </Button>
           )}
+          {!hasDeliveryInProgress && <p className="mt-2 text-center text-[11px] text-gray-500">Location sharing becomes available when a delivery starts.</p>}
+        </section>
+
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-gray-400">Assigned deliveries</h2>
+          <span className="text-xs text-gray-500">Refreshes automatically</span>
         </div>
 
+        {loading && orders.length === 0 ? (
+          <div className="flex justify-center py-10"><Loader2 className="h-7 w-7 animate-spin text-orange-500" /></div>
+        ) : orders.length === 0 ? (
+          <div className="rounded-2xl border border-gray-800 bg-gray-900 p-8 text-center text-sm text-gray-400">
+            No active deliveries are assigned to you.
+          </div>
+        ) : orders.map((order) => (
+          <article key={order.id} className="space-y-4 rounded-2xl border border-gray-800 bg-gray-900 p-4">
+            <div className="flex items-start justify-between gap-3 border-b border-gray-800 pb-3">
+              <div>
+                <p className="text-xs font-bold text-orange-400">{order.orderCode}</p>
+                <h3 className="mt-1 font-bold">{order.customerName}</h3>
+              </div>
+              <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[10px] capitalize text-gray-300">
+                {order.status.replace(/_/g, " ")}
+              </span>
+            </div>
+            <div className="space-y-2 text-xs text-gray-300">
+              <p className="flex gap-2"><MapPin className="h-4 w-4 shrink-0 text-gray-500" />{order.deliveryAddress}{order.landmark ? ` · ${order.landmark}` : ""}</p>
+              <a className="flex gap-2 text-orange-300" href={`tel:${order.customerPhone}`}>
+                <Phone className="h-4 w-4 shrink-0" />{order.customerPhone}
+              </a>
+              <div className="border-t border-gray-800 pt-2">
+                {order.items.map((item, index) => (
+                  <p key={`${item.mealId}-${index}`}>{item.quantity}× {item.mealName}</p>
+                ))}
+              </div>
+            </div>
+            {order.status === "assigned_to_rider" && (
+              <Button
+                className="w-full bg-orange-600 font-bold hover:bg-orange-700"
+                disabled={busyOrder === order.id}
+                onClick={() => updateStatus(order, "out_for_delivery")}
+              >
+                Start delivery
+              </Button>
+            )}
+            {order.status === "out_for_delivery" && (
+              <Button
+                className="w-full bg-green-700 font-bold hover:bg-green-800"
+                disabled={busyOrder === order.id}
+                onClick={() => updateStatus(order, "delivered")}
+              >
+                Mark delivered
+              </Button>
+            )}
+          </article>
+        ))}
+        <Link to="/track" className="block text-center text-xs text-gray-500 underline">Customer order tracking</Link>
       </main>
     </div>
   );

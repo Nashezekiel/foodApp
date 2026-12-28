@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Star, ShoppingCart, Search, Loader2, ArrowRight, ArrowLeft, Check, Sparkles, RefreshCw } from "lucide-react";
 import { useCart } from "../hooks/useCart";
 import { Meal } from "@shared/api";
+import { apiFetch } from "../lib/api";
 
 type StepCategory = "Swallow" | "Soups" | "Proteins" | "Drinks" | "Rice";
 
@@ -45,7 +46,7 @@ export default function Menu() {
   const [searchTerm, setSearchTerm] = useState("");
 
   useEffect(() => {
-    fetch("/api/meals")
+    apiFetch("/api/meals")
       .then((res) => res.json())
       .then((data) => {
         setMeals(data);
@@ -245,13 +246,13 @@ export default function Menu() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full flex flex-col">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 w-full flex flex-col">
         {activeTab === "combo" ? (
           /* ================= COMBO BUILDER WIZARD MODE ================= */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start flex-1">
+          <div className="flex flex-col lg:grid lg:grid-cols-12 gap-6 lg:gap-8 w-full items-stretch lg:items-start flex-1">
             
             {/* Step Wizard Container */}
-            <div className="lg:col-span-8 bg-white border border-gray-100 rounded-2xl p-5 sm:p-6 shadow-sm space-y-6">
+            <div className="w-full lg:col-span-8 bg-white border border-gray-100 rounded-2xl p-4 sm:p-6 shadow-sm space-y-6 order-2 lg:order-1">
               
               {/* Wizard Progress Line */}
               <div className="relative overflow-x-auto pb-2">
@@ -429,8 +430,8 @@ export default function Menu() {
               </div>
             </div>
 
-            {/* Sidebar Combo Preview (Sticky) */}
-            <div className="lg:col-span-4 bg-white border border-gray-100 rounded-2xl p-5 shadow-sm space-y-4 sticky top-24">
+            {/* Sidebar Combo Preview */}
+            <div className="w-full lg:col-span-4 bg-white border border-gray-100 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4 order-1 lg:order-2 lg:sticky lg:top-24">
               <h3 className="text-xs font-black text-gray-400 uppercase tracking-wider">Custom Combo Plate</h3>
               
               <div className="space-y-2 border-b border-gray-50 pb-4">
@@ -492,7 +493,7 @@ export default function Menu() {
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-4 py-2 rounded-full font-bold text-xs whitespace-nowrap border transition-all ${
+                  className={`px-4 py-2 rounded-full font-bold text-xs whitespace-nowrap border transition-all flex-shrink-0 ${
                     selectedCategory === cat
                       ? "bg-orange-500 text-white border-orange-500 shadow-sm"
                       : "bg-white text-gray-650 border-gray-200 hover:border-orange-300"
@@ -509,7 +510,7 @@ export default function Menu() {
                 <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
               </div>
             ) : filteredAlacarteMeals.length > 0 ? (
-              <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
                 {filteredAlacarteMeals.map((meal) => {
                   const quantity = cartItems.find((i) => i.mealId === meal.id)?.quantity || 0;
                   return (

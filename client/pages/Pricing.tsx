@@ -10,6 +10,7 @@ import {
   Tag,
   ArrowRight,
 } from "lucide-react";
+import { apiFetch } from "../lib/api";
 
 const CATEGORY_EMOJI: Record<string, string> = {
   Swallow: "🥣",
@@ -50,7 +51,7 @@ export default function Pricing() {
   const [openCategories, setOpenCategories] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    fetch("/api/meals")
+    apiFetch("/api/meals")
       .then((r) => r.json())
       .then((data: Meal[]) => {
         setMeals(data);

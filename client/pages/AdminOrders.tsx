@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Eye, Check, X, Clock, Truck, RefreshCw, Loader2 } from "lucide-react";
 import { Order, OrderStatus, Rider } from "@shared/api";
+import { apiFetch } from "../lib/api";
 
 export default function AdminOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -17,11 +18,11 @@ export default function AdminOrders() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const ordersRes = await fetch("/api/orders");
+      const ordersRes = await apiFetch("/api/orders");
       const ordersData = await ordersRes.json();
       setOrders(ordersData);
 
-      const ridersRes = await fetch("/api/riders");
+      const ridersRes = await apiFetch("/api/riders");
       const ridersData = await ridersRes.json();
       setRiders(ridersData);
     } catch (err) {
@@ -38,7 +39,7 @@ export default function AdminOrders() {
   const handleConfirmPayment = async (orderId: string) => {
     setActionLoading(true);
     try {
-      const res = await fetch(`/api/orders/${orderId}/confirm-payment`, { method: "POST" });
+      const res = await apiFetch(`/api/orders/${orderId}/confirm-payment`, { method: "POST" });
       if (res.ok) {
         await fetchData();
         setShowModal(false);
@@ -53,7 +54,7 @@ export default function AdminOrders() {
   const handleStatusTransition = async (orderId: string, nextStatus: OrderStatus) => {
     setActionLoading(true);
     try {
-      const res = await fetch(`/api/orders/${orderId}/status`, {
+      const res = await apiFetch(`/api/orders/${orderId}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
@@ -73,7 +74,7 @@ export default function AdminOrders() {
     if (!selectedRiderId) return;
     setActionLoading(true);
     try {
-      const res = await fetch(`/api/orders/${orderId}/assign-rider`, {
+      const res = await apiFetch(`/api/orders/${orderId}/assign-rider`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ riderId: selectedRiderId }),

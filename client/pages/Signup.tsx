@@ -7,18 +7,14 @@ import {
   Phone,
   Lock,
   MapPin,
-  ShieldAlert,
-  Bike,
   ShoppingBag,
   Eye,
   EyeOff,
-  KeyRound,
   ArrowRight,
   ChevronRight,
 } from "lucide-react";
 
-type Role = "customer" | "admin" | "rider";
-type VehicleType = "motorcycle" | "bicycle" | "car";
+type Role = "customer";
 
 const ROLE_CONFIG = {
   customer: {
@@ -31,28 +27,6 @@ const ROLE_CONFIG = {
     text: "text-orange-600",
     border: "border-orange-200",
     badge: "bg-orange-100 text-orange-700",
-  },
-  admin: {
-    label: "Admin",
-    icon: ShieldAlert,
-    color: "purple",
-    gradient: "from-purple-600 to-indigo-600",
-    ring: "ring-purple-400",
-    bg: "bg-purple-50",
-    text: "text-purple-600",
-    border: "border-purple-200",
-    badge: "bg-purple-100 text-purple-700",
-  },
-  rider: {
-    label: "Rider",
-    icon: Bike,
-    color: "blue",
-    gradient: "from-blue-500 to-cyan-500",
-    ring: "ring-blue-400",
-    bg: "bg-blue-50",
-    text: "text-blue-600",
-    border: "border-blue-200",
-    badge: "bg-blue-100 text-blue-700",
   },
 } as const;
 
@@ -67,10 +41,9 @@ export default function Signup() {
   const [address, setAddress] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [vehicleType, setVehicleType] = useState<VehicleType>("motorcycle");
-  const [pin, setPin] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   const cfg = ROLE_CONFIG[role];
@@ -78,6 +51,7 @@ export default function Signup() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setSuccessMessage("");
 
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
@@ -89,17 +63,13 @@ export default function Signup() {
     }
 
     setIsLoading(true);
-    await new Promise((r) => setTimeout(r, 400)); // small UX delay
-
-    const result = signup({
+    const result = await signup({
       name,
       email,
       phone,
       address,
       role,
-      vehicleType: role === "rider" ? vehicleType : undefined,
       password,
-      pin: role !== "customer" ? pin : undefined,
     });
 
     setIsLoading(false);
@@ -109,17 +79,19 @@ export default function Signup() {
       return;
     }
 
-    if (role === "admin") navigate("/admin/dashboard");
-    else if (role === "rider") navigate("/rider/dashboard");
-    else navigate("/");
+    if (result.confirmationRequired) {
+      setSuccessMessage("Check your email to confirm your account, then sign in.");
+      return;
+    }
+    navigate("/");
   };
 
   const inputBase =
     "w-full px-4 py-3 border rounded-xl text-sm bg-gray-50 focus:bg-white transition-all focus:outline-none focus:ring-2 placeholder:text-gray-400";
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-orange-50/30 flex items-center justify-center p-4">
-      <div className="w-full max-w-lg">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-orange-50/30 py-8 px-4">
+      <div className="w-full max-w-lg mx-auto">
         {/* Logo */}
         <div className="text-center mb-8">
           <Link to="/" className="inline-flex items-center gap-2.5 group">
@@ -139,8 +111,8 @@ export default function Signup() {
             <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3 text-center">
               I am signing up as
             </p>
-            <div className="grid grid-cols-3 gap-2">
-              {(["customer", "admin", "rider"] as Role[]).map((r) => {
+            <div className="grid grid-cols-1 max-w-[180px] mx-auto gap-2">
+              {(["customer"] as Role[]).map((r) => {
                 const c = ROLE_CONFIG[r];
                 const Icon = c.icon;
                 const isActive = role === r;
@@ -148,7 +120,7 @@ export default function Signup() {
                   <button
                     key={r}
                     type="button"
-                    onClick={() => { setRole(r); setPin(""); setError(""); }}
+                    onClick={() => { setRole(r); setError(""); setSuccessMessage(""); }}
                     className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-2xl border-2 text-sm font-bold transition-all ${
                       isActive
                         ? `${c.border} ${c.bg} ${c.text} shadow-sm`
@@ -238,31 +210,6 @@ export default function Signup() {
               </div>
             )}
 
-            {/* Vehicle Type — riders only */}
-            {role === "rider" && (
-              <div>
-                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">
-                  Vehicle Type
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(["motorcycle", "bicycle", "car"] as VehicleType[]).map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => setVehicleType(v)}
-                      className={`py-2.5 rounded-xl border text-xs font-bold capitalize transition-all ${
-                        vehicleType === v
-                          ? "border-blue-300 bg-blue-50 text-blue-700"
-                          : "border-gray-200 text-gray-500 hover:border-gray-300"
-                      }`}
-                    >
-                      {v === "motorcycle" ? "🏍️" : v === "bicycle" ? "🚲" : "🚗"} {v}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
             {/* Password */}
             <div>
               <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">
@@ -306,32 +253,16 @@ export default function Signup() {
               </div>
             </div>
 
-            {/* Secret PIN — admin / rider */}
-            {role !== "customer" && (
-              <div className={`rounded-2xl p-4 ${cfg.bg} border ${cfg.border}`}>
-                <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${cfg.text}`}>
-                  <KeyRound className="inline w-3.5 h-3.5 mr-1" />
-                  {role === "admin" ? "Admin Secret PIN" : "Rider Secret PIN"}
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value)}
-                  placeholder={role === "admin" ? "Enter admin PIN" : "Enter rider PIN"}
-                  className={`w-full px-4 py-3 border ${cfg.border} rounded-xl text-sm bg-white focus:outline-none focus:ring-2 ${cfg.ring} font-mono placeholder:text-gray-400`}
-                />
-                <p className={`text-[11px] mt-2 ${cfg.text} opacity-70`}>
-                  Contact your manager for the secret PIN.
-                </p>
-              </div>
-            )}
-
             {/* Error */}
             {error && (
               <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 font-medium">
                 <span className="text-red-500 mt-0.5 shrink-0">⚠</span>
                 {error}
+              </div>
+            )}
+            {successMessage && (
+              <div className="rounded-xl border border-green-200 bg-green-50 p-3.5 text-sm font-medium text-green-800">
+                {successMessage}
               </div>
             )}
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { TrendingUp, ShoppingBag, Users, Star, RefreshCw, Loader2 } from "lucide-react";
+import { apiFetch } from "../lib/api";
 
 interface AnalyticsData {
   todayOrders: number;
@@ -20,7 +21,7 @@ export default function AdminAnalytics() {
   const fetchAnalytics = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/analytics");
+      const res = await apiFetch("/api/analytics");
       const json = await res.json();
       setData(json);
     } catch (err) {

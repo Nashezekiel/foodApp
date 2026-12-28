@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Plus, Edit, Trash2, Save, X, RefreshCw, Loader2, AlertTriangle, CheckCircle, XCircle } from "lucide-react";
 import { Meal, StockStatus } from "@shared/api";
+import { apiFetch } from "../lib/api";
 
 export default function AdminMenu() {
   const [meals, setMeals] = useState<Meal[]>([]);
@@ -26,7 +27,7 @@ export default function AdminMenu() {
   const fetchMeals = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/meals");
+      const res = await apiFetch("/api/meals");
       const data = await res.json();
       setMeals(data);
     } catch (err) {
@@ -44,7 +45,7 @@ export default function AdminMenu() {
     if (!formData.name || formData.price <= 0) return;
     setActionLoading(true);
     try {
-      const res = await fetch("/api/meals", {
+      const res = await apiFetch("/api/meals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
@@ -81,7 +82,7 @@ export default function AdminMenu() {
     if (!editingId || !formData.name || formData.price <= 0) return;
     setActionLoading(true);
     try {
-      const res = await fetch(`/api/meals/${editingId}`, {
+      const res = await apiFetch(`/api/meals/${editingId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
@@ -100,7 +101,7 @@ export default function AdminMenu() {
   const handleDelete = async (id: number) => {
     if (!confirm("Are you sure you want to delete this meal item from the menu?")) return;
     try {
-      const res = await fetch(`/api/meals/${id}`, {
+      const res = await apiFetch(`/api/meals/${id}`, {
         method: "DELETE",
       });
       if (res.ok) {
@@ -113,7 +114,7 @@ export default function AdminMenu() {
 
   const handleStockUpdate = async (id: number, stockStatus: StockStatus) => {
     try {
-      const res = await fetch(`/api/meals/${id}/stock`, {
+      const res = await apiFetch(`/api/meals/${id}/stock`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ stockStatus }),

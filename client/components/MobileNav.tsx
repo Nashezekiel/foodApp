@@ -20,7 +20,10 @@ export default function MobileNav() {
   if (hide) return null;
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-gray-100 shadow-[0_-4px_24px_rgba(0,0,0,0.06)] safe-area-inset-bottom">
+    <nav
+      className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/97 backdrop-blur-md border-t border-gray-100 shadow-[0_-4px_24px_rgba(0,0,0,0.06)]"
+      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+    >
       <div className="flex items-stretch h-16">
         {NAV_ITEMS.map(({ path, icon: Icon, label, showBadge }) => {
           const isActive =
@@ -60,8 +63,6 @@ export default function MobileNav() {
           );
         })}
       </div>
-      {/* Safe area padding for notch phones */}
-      <div className="h-safe-bottom" />
     </nav>
   );
 }

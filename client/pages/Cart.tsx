@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, MapPin, Shield } from "lucide-react";
 import { useCart } from "../hooks/useCart";
 import { OrderStatus } from "@shared/api";
+import { apiFetch } from "../lib/api";
 
 export default function Cart() {
   const {
@@ -33,16 +34,17 @@ export default function Cart() {
       const parsed = JSON.parse(stored);
       setLatestOrder(parsed);
 
-      if (parsed.id) {
-        fetch(`/api/orders/${parsed.id}`)
+      if (parsed.orderCode) {
+        apiFetch(`/api/orders/track/${encodeURIComponent(parsed.orderCode)}`)
           .then((res) => (res.ok ? res.json() : null))
-          .then((order) => {
-            if (order) {
+          .then((result) => {
+            if (result?.order) {
+              const order = result.order;
               setLatestOrder(order);
               window.localStorage.setItem("latestOrder", JSON.stringify(order));
             }
           })
-          .catch(() => undefined);
+          .catch((err) => console.error("Could not refresh latest order:", err));
       }
     } catch {
       window.localStorage.removeItem("latestOrder");

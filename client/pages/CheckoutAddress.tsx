@@ -19,7 +19,7 @@ const DEFAULT_LAT = 10.5105;
 const DEFAULT_LNG = 7.4165;
 
 export default function CheckoutAddress() {
-  const { addressDetails, setAddressDetails, cartItems, deliveryFee } = useCart();
+  const { addressDetails, setAddressDetails, cartItems, deliveryFee, deliveryError, orderingOpen } = useCart();
   const navigate = useNavigate();
 
   const [address, setAddress] = useState(addressDetails.address);
@@ -191,6 +191,16 @@ export default function CheckoutAddress() {
               <p className="text-xs sm:text-sm text-red-800 font-semibold">{error}</p>
             </div>
           )}
+          {!orderingOpen && (
+            <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+              The restaurant is temporarily not accepting new orders.
+            </div>
+          )}
+          {deliveryError && (
+            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
+              {deliveryError} Choose another delivery location or contact the restaurant.
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
             {/* Customer Name Field */}
@@ -306,7 +316,7 @@ export default function CheckoutAddress() {
               </Link>
               <Button
                 type="submit"
-                disabled={!isFormValid}
+                disabled={!isFormValid || !orderingOpen || Boolean(deliveryError)}
                 className="flex-1 bg-orange-500 hover:bg-orange-600 text-white font-bold py-5 text-xs sm:text-sm"
               >
                 Continue to Payment

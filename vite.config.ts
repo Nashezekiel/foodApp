@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: "dist/spa",
   },
-  envPrefix: ["VITE_", "ADMIN_", "RIDER_", "PUBLIC_"],
+  envPrefix: "VITE_",
   plugins: [react(), expressPlugin()],
   resolve: {
     alias: {

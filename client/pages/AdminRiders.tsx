@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Plus, Trash2, Zap, RefreshCw, Loader2, User } from "lucide-react";
 import { Rider } from "@shared/api";
+import { apiFetch } from "../lib/api";
 
 export default function AdminRiders() {
   const [riders, setRiders] = useState<Rider[]>([]);
@@ -20,7 +21,7 @@ export default function AdminRiders() {
   const fetchRiders = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/riders");
+      const res = await apiFetch("/api/riders");
       const data = await res.json();
       setRiders(data);
     } catch (err) {
@@ -38,7 +39,7 @@ export default function AdminRiders() {
     if (!newRider.name || !newRider.phone || !newRider.email) return;
     setActionLoading(true);
     try {
-      const res = await fetch("/api/riders", {
+      const res = await apiFetch("/api/riders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -70,7 +71,7 @@ export default function AdminRiders() {
   const handleDeleteRider = async (id: string) => {
     if (!confirm("Are you sure you want to remove this rider from the fleet?")) return;
     try {
-      const res = await fetch(`/api/riders/${id}`, {
+      const res = await apiFetch(`/api/riders/${id}`, {
         method: "DELETE",
       });
       if (res.ok) {

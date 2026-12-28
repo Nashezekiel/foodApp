@@ -22,11 +22,14 @@ export interface Meal {
   available: boolean;
   description: string;
   stockStatus?: StockStatus;
+  stockQuantity?: number | null;
+  lowStockThreshold?: number;
+  updatedAt?: string;
 }
 
 export interface AdminNotification {
   id: string;
-  type: "new_order" | "payment_uploaded";
+  type: "new_order" | "payment_uploaded" | "order_status";
   message: string;
   orderId: string;
   customerName: string;
@@ -46,6 +49,7 @@ export interface OrderItem {
 export interface Order {
   id: string;
   orderCode?: string;
+  customerId?: string | null;
   customerPhone: string;
   customerName: string;
   items: OrderItem[];
@@ -62,6 +66,7 @@ export interface Order {
   riderId?: string;
   riderName?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface Rider {
@@ -75,6 +80,7 @@ export interface Rider {
   rating: number;
   vehicleType: "motorcycle" | "bicycle" | "car";
   joinedDate: string;
+  userId?: string | null;
 }
 
 export interface RiderLocation {
@@ -93,6 +99,21 @@ export interface User {
   role: "customer" | "admin" | "rider";
   vehicleType?: "motorcycle" | "bicycle" | "car";
   createdAt: string;
+}
+
+export interface RestaurantSettings {
+  id: 1;
+  restaurantName: string;
+  restaurantLat: number;
+  restaurantLng: number;
+  isAcceptingOrders: boolean;
+  deliveryBaseFee: number;
+  deliveryPerKm: number;
+  deliveryMinFee: number;
+  deliveryMaxFee: number;
+  deliveryRadiusKm: number;
+  openingHours: Record<string, { open: string; close: string } | null>;
+  updatedAt?: string;
 }
 
 export interface DemoResponse {

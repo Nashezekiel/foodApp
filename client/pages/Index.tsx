@@ -16,6 +16,7 @@ import {
   Bike,
 } from "lucide-react";
 import { Meal } from "@shared/api";
+import { apiFetch } from "../lib/api";
 
 const FOOD_IMAGES = [
   "https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=800&h=900&fit=crop",
@@ -68,7 +69,7 @@ export default function Index() {
   const [popularSlide, setPopularSlide] = useState(0);
 
   useEffect(() => {
-    fetch("/api/meals")
+    apiFetch("/api/meals")
       .then((res) => (res.ok ? res.json() : []))
       .then((data: Meal[]) => {
         const sorted = data
@@ -101,15 +102,15 @@ export default function Index() {
       {/* ═══════════════════════════════════════════
           HERO — DARK FULL-BLEED SPLIT LAYOUT
       ═══════════════════════════════════════════ */}
-      <section className="relative bg-[#141414] overflow-hidden min-h-[92vh] sm:min-h-[90vh] flex items-center">
+      <section className="relative bg-[#141414] overflow-hidden min-h-[80vh] sm:min-h-[88vh] flex items-center">
         {/* Subtle noise texture */}
         <div className="absolute inset-0 opacity-[0.03] bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIj48ZmlsdGVyIGlkPSJhIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iLjY1IiBudW1PY3RhdmVzPSIzIiBzdGl0Y2hUaWxlcz0ic3RpdGNoIi8+PC9maWx0ZXI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbHRlcj0idXJsKCNhKSIgb3BhY2l0eT0iMSIvPjwvc3ZnPg==')]" />
 
         {/* Orange glow blob */}
         <div className="absolute top-1/2 -translate-y-1/2 right-1/3 w-[500px] h-[500px] rounded-full bg-[#E85D1A]/10 blur-[120px] pointer-events-none" />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-16 sm:py-20 lg:py-0 lg:min-h-[90vh] flex items-center">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-6 items-center w-full">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-12 sm:py-20 lg:py-0 lg:min-h-[88vh] flex items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 lg:gap-6 items-center w-full">
 
             {/* LEFT — Text Content */}
             <div className="space-y-8 text-center lg:text-left">
@@ -122,7 +123,7 @@ export default function Index() {
               {/* Heading */}
               <div className="space-y-2">
                 <h1
-                  className="text-4xl sm:text-5xl lg:text-[64px] font-black leading-[1.05] tracking-tight text-white"
+                  className="text-4xl xs:text-5xl sm:text-5xl lg:text-[64px] font-black leading-[1.05] tracking-tight text-white"
                   style={{ fontFamily: "'Playfair Display', serif" }}
                 >
                   Authentic
@@ -156,7 +157,7 @@ export default function Index() {
               </div>
 
               {/* Stats Row */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-white/10 max-w-sm mx-auto lg:mx-0">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-white/10 max-w-xs xs:max-w-sm mx-auto lg:mx-0">
                 {STATS.map((s) => (
                   <div key={s.label} className="text-center">
                     <p className="text-lg sm:text-xl font-black text-white">{s.value}</p>
@@ -169,7 +170,7 @@ export default function Index() {
             {/* RIGHT — Hero Food Image */}
             <div className="relative flex items-center justify-center lg:justify-end">
               {/* Main image container */}
-              <div className="relative w-full max-w-sm lg:max-w-none lg:w-[520px] h-[360px] sm:h-[420px] lg:h-[600px]">
+              <div className="relative w-full max-w-xs xs:max-w-sm sm:max-w-sm lg:max-w-none lg:w-[520px] h-[300px] xs:h-[340px] sm:h-[420px] lg:h-[600px] mx-auto lg:mx-0">
                 {/* Decorative ring */}
                 <div className="absolute inset-4 rounded-[2.5rem] border border-[#E85D1A]/20 pointer-events-none" />
                 {/* Main photo */}
@@ -185,7 +186,7 @@ export default function Index() {
                 </div>
 
                 {/* Floating Card — GPS */}
-                <div className="absolute left-2 bottom-4 sm:-left-6 sm:bottom-16 bg-white rounded-2xl p-4 shadow-2xl border border-gray-100 flex items-center gap-3 float-anim w-[11rem] sm:w-52">
+                <div className="absolute left-2 bottom-2 sm:-left-6 sm:bottom-16 bg-white rounded-2xl p-3 sm:p-4 shadow-2xl border border-gray-100 flex items-center gap-2 sm:gap-3 float-anim w-[10rem] sm:w-52">
                   <div className="w-10 h-10 rounded-xl bg-[#E85D1A]/10 flex items-center justify-center text-[#E85D1A] shrink-0">
                     <Bike className="w-5 h-5" />
                   </div>
@@ -196,7 +197,7 @@ export default function Index() {
                 </div>
 
                 {/* Floating Card — Rating */}
-                <div className="absolute right-2 top-4 sm:-right-6 sm:top-16 bg-[#1F1F1F] rounded-2xl p-4 shadow-2xl border border-white/5 float-anim-slow w-[10rem] sm:w-44">
+                <div className="absolute right-2 top-2 sm:-right-6 sm:top-16 bg-[#1F1F1F] rounded-2xl p-3 sm:p-4 shadow-2xl border border-white/5 float-anim-slow w-[9rem] sm:w-44">
                   <div className="flex items-center gap-1 mb-1">
                     {[1,2,3,4,5].map(i => (
                       <Star key={i} className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400" />
@@ -374,7 +375,7 @@ export default function Index() {
         <div className="absolute inset-0 bg-gradient-to-r from-[#141414] via-[#141414]/90 to-[#141414]/60" />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 items-center">
             <div className="space-y-6">
               <span className="inline-block text-[#E85D1A] text-xs font-bold uppercase tracking-widest">
                 Build Your Plate

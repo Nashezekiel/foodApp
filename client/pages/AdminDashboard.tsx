@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { BarChart3, ShoppingBag, Users, Star, TrendingUp, ChefHat, Eye, RefreshCw, Loader2, Bell, X, Package } from "lucide-react";
 import { Order, Rider, AdminNotification } from "@shared/api";
+import { apiFetch } from "../lib/api";
 
 interface AnalyticsData {
   todayOrders: number;
@@ -26,21 +27,22 @@ export default function AdminDashboard() {
   const [notifications, setNotifications] = useState<AdminNotification[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [toastNotif, setToastNotif] = useState<AdminNotification | null>(null);
-  const notifRef = useRef<EventSource | null>(null);
+  const knownNotificationIds = useRef<Set<string>>(new Set());
+  const hasLoadedNotifications = useRef(false);
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const ordersRes = await fetch("/api/orders");
+      const ordersRes = await apiFetch("/api/orders");
       const ordersData = await ordersRes.json();
       setOrders(ordersData);
 
-      const analyticsRes = await fetch("/api/analytics");
+      const analyticsRes = await apiFetch("/api/analytics");
       const analyticsData = await analyticsRes.json();
       setAnalytics(analyticsData);
 
-      const ridersRes = await fetch("/api/riders");
+      const ridersRes = await apiFetch("/api/riders");
       const ridersData = await ridersRes.json();
       setRiders(ridersData);
     } catch (err) {
@@ -52,30 +54,34 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     fetchData();
-
-    // Connect to admin SSE notification stream
-    const es = new EventSource("/api/admin/notifications");
-    notifRef.current = es;
-    es.onmessage = (e) => {
+    const fetchNotifications = async () => {
       try {
-        const data: AdminNotification = JSON.parse(e.data);
-        if (data.type === "new_order" || data.type === "payment_uploaded") {
-          setNotifications((prev) => [data, ...prev].slice(0, 50));
-          setToastNotif(data);
-          // Auto-dismiss toast after 5s
-          setTimeout(() => setToastNotif(null), 5000);
-          // Refresh order list
+        const response = await apiFetch("/api/admin/notifications");
+        if (!response.ok) throw new Error("Unable to load notifications.");
+        const next: AdminNotification[] = await response.json();
+        const firstLoad = !hasLoadedNotifications.current;
+        const newest = next.find((notification) => !knownNotificationIds.current.has(notification.id));
+        if (!firstLoad && newest) {
+          setToastNotif(newest);
+          window.setTimeout(() => setToastNotif(null), 5000);
           fetchData();
         }
-      } catch {}
+        knownNotificationIds.current = new Set(next.map((notification) => notification.id));
+        hasLoadedNotifications.current = true;
+        setNotifications(next);
+      } catch (err) {
+        console.error("Error fetching admin notifications:", err);
+      }
     };
-    return () => { es.close(); };
+    fetchNotifications();
+    const interval = window.setInterval(fetchNotifications, 15000);
+    return () => window.clearInterval(interval);
   }, []);
 
   const handleConfirmPayment = async (orderId: string) => {
     setVerifyingId(orderId);
     try {
-      const res = await fetch(`/api/orders/${orderId}/confirm-payment`, {
+      const res = await apiFetch(`/api/orders/${orderId}/confirm-payment`, {
         method: "POST",
       });
       if (res.ok) {
@@ -92,7 +98,7 @@ export default function AdminDashboard() {
   const handleRejectPayment = async (orderId: string) => {
     setVerifyingId(orderId);
     try {
-      const res = await fetch(`/api/orders/${orderId}/status`, {
+      const res = await apiFetch(`/api/orders/${orderId}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "cancelled" }),
@@ -105,6 +111,21 @@ export default function AdminDashboard() {
       console.error("Error cancelling order:", err);
     } finally {
       setVerifyingId(null);
+    }
+  };
+
+  const handleNotificationToggle = async () => {
+    const opening = !showNotifications;
+    setShowNotifications(opening);
+    if (!opening) return;
+    const previousNotifications = notifications;
+    setNotifications((previous) => previous.map((notification) => ({ ...notification, read: true })));
+    try {
+      const response = await apiFetch("/api/admin/notifications/read", { method: "POST" });
+      if (!response.ok) throw new Error("Could not mark notifications as read.");
+    } catch (err) {
+      setNotifications(previousNotifications);
+      console.error("Error marking notifications read:", err);
     }
   };
 
@@ -129,7 +150,7 @@ export default function AdminDashboard() {
               {/* Notification Bell */}
               <div className="relative">
                 <button
-                  onClick={() => { setShowNotifications(!showNotifications); setNotifications(prev => prev.map(n => ({ ...n, read: true }))); }}
+                  onClick={handleNotificationToggle}
                   className="relative w-9 h-9 flex items-center justify-center rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
                 >
                   <Bell className="w-4 h-4" />
@@ -331,6 +352,12 @@ export default function AdminDashboard() {
                       Orders Dashboard
                     </Button>
                   </Link>
+                  <Link to="/admin/kitchen">
+                    <Button variant="outline" className="w-full justify-start gap-2 h-11 text-sm border-gray-200">
+                      <ChefHat className="w-4 h-4 text-orange-500" />
+                      Kitchen Queue
+                    </Button>
+                  </Link>
                   <Link to="/admin/menu">
                     <Button variant="outline" className="w-full justify-start gap-2 h-11 text-sm border-gray-200">
                       <ChefHat className="w-4 h-4 text-purple-500" />
@@ -347,6 +374,12 @@ export default function AdminDashboard() {
                     <Button variant="outline" className="w-full justify-start gap-2 h-11 text-sm border-gray-200">
                       <TrendingUp className="w-4 h-4 text-green-500" />
                       Sales Analytics
+                    </Button>
+                  </Link>
+                  <Link to="/admin/settings">
+                    <Button variant="outline" className="w-full justify-start gap-2 h-11 text-sm border-gray-200">
+                      <RefreshCw className="w-4 h-4 text-gray-500" />
+                      Restaurant Settings
                     </Button>
                   </Link>
                 </div>

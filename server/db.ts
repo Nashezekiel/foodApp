@@ -1,940 +1,727 @@
-import fs from "fs";
-import os from "os";
-import path from "path";
-import { Meal, Order, Rider, RiderLocation, AdminNotification } from "../shared/api";
-import { isSupabaseConfigured, supabase } from "./supabase";
+import { Order, OrderItem, OrderStatus, Meal, Rider, RiderLocation, RestaurantSettings, AdminNotification } from "../shared/api";
+import { canTransitionOrder } from "./orderRules";
+import { isSupabaseConfigured, supabaseAdmin } from "./supabase";
+import { HttpError } from "./errors";
 
-const DB_FILE = process.env.VERCEL
-  ? path.join(os.tmpdir(), "zeplynk-db.json")
-  : path.join(process.cwd(), "server", "db.json");
-
-interface DatabaseSchema {
-  meals: Meal[];
-  orders: Order[];
-  riders: Rider[];
-  riderLocations: Record<string, RiderLocation>;
+function client() {
+  if (!isSupabaseConfigured() || !supabaseAdmin) {
+    throw new HttpError("Supabase is not configured. Set the server URL, anon key, and service-role key.", 503);
+  }
+  return supabaseAdmin;
 }
 
-const DEFAULT_MEALS: Meal[] = [
-  // 1. Swallow Section
-  {
-    id: 101,
-    name: "Semo",
-    category: "Swallow",
-    price: 500,
-    rating: 4.8,
-    reviews: 110,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Fluffy and smooth Semolina swallow, perfectly steamed.",
-  },
-  {
-    id: 102,
-    name: "Amala",
-    category: "Swallow",
-    price: 500,
-    rating: 4.9,
-    reviews: 165,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Traditional dark yam flour swallow, smooth and delicious.",
-  },
-  {
-    id: 103,
-    name: "Pounded Yam",
-    category: "Swallow",
-    price: 700,
-    rating: 4.9,
-    reviews: 215,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Fluffy, premium pounded yam, smooth and dense.",
-  },
-  {
-    id: 104,
-    name: "Eba (Yellow Garri)",
-    category: "Swallow",
-    price: 400,
-    rating: 4.6,
-    reviews: 95,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Made from premium pan-fried cassava flakes (Garri).",
-  },
-  {
-    id: 105,
-    name: "Fufu",
-    category: "Swallow",
-    price: 400,
-    rating: 4.5,
-    reviews: 87,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Soft and sticky fermented cassava swallow.",
-  },
-  // 2. Soups Section
-  {
-    id: 201,
-    name: "Egusi Soup",
-    category: "Soups",
-    price: 1200,
-    rating: 4.9,
-    reviews: 240,
-    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop",
-    spicyLevel: 2,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Rich melon seed soup cooked with spinach, palm oil, and locust beans.",
-  },
-  {
-    id: 202,
-    name: "Okra Soup",
-    category: "Soups",
-    price: 1000,
-    rating: 4.7,
-    reviews: 130,
-    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop",
-    spicyLevel: 1,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Fresh slimy okra soup cooked with local herbs and rich stock.",
-  },
-  {
-    id: 203,
-    name: "Ewedu Soup",
-    category: "Soups",
-    price: 900,
-    rating: 4.8,
-    reviews: 175,
-    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop",
-    spicyLevel: 1,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Traditional blended jute leaves soup, perfect with Gbegiri.",
-  },
-  {
-    id: 204,
-    name: "Efo Riro (Vegetable Soup)",
-    category: "Soups",
-    price: 1300,
-    rating: 4.9,
-    reviews: 185,
-    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop",
-    spicyLevel: 3,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Rich Yoruba spinach vegetable soup prepared with local spices.",
-  },
-  {
-    id: 205,
-    name: "Bitterleaf Soup",
-    category: "Soups",
-    price: 1200,
-    rating: 4.6,
-    reviews: 90,
-    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop",
-    spicyLevel: 2,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Traditional Igbo cocoyam and washed bitterleaf soup.",
-  },
-  // 3. Proteins Section
-  {
-    id: 301,
-    name: "Fried Fish",
-    category: "Proteins",
-    price: 1500,
-    rating: 4.8,
-    reviews: 125,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 1,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Deep fried fresh croaker fish portion.",
-  },
-  {
-    id: 302,
-    name: "Seasoned Beef (2 pcs)",
-    category: "Proteins",
-    price: 800,
-    rating: 4.7,
-    reviews: 140,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 2,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Two large chunks of soft seasoned beef cooked in spicy sauce.",
-  },
-  {
-    id: 303,
-    name: "Fried Chicken Portion",
-    category: "Proteins",
-    price: 1200,
-    rating: 4.8,
-    reviews: 195,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 1,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Crispy outer crust local chicken piece, seasoned and fried.",
-  },
-  {
-    id: 304,
-    name: "Grilled Turkey",
-    category: "Proteins",
-    price: 1800,
-    rating: 4.9,
-    reviews: 115,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 2,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Spiced grilled turkey wing/drumstick portion.",
-  },
-  {
-    id: 305,
-    name: "Moin Moin",
-    category: "Proteins",
-    price: 1200,
-    rating: 4.5,
-    reviews: 74,
-    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Steamed savory bean pudding with fish and boiled egg details.",
-  },
-  // 4. Drinks Section
-  {
-    id: 401,
-    name: "Cold Bottled Water",
-    category: "Drinks",
-    price: 300,
-    rating: 4.9,
-    reviews: 230,
-    image: "https://images.unsplash.com/photo-1544432338-991c76fb7ea8?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Chilled pure premium bottled water.",
-  },
-  {
-    id: 402,
-    name: "Zobo Drink",
-    category: "Drinks",
-    price: 800,
-    rating: 4.8,
-    reviews: 145,
-    image: "https://images.unsplash.com/photo-1544432338-991c76fb7ea8?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Crimson tea brewed from hibiscus petals, ginger, and pineapple.",
-  },
-  {
-    id: 403,
-    name: "Fresh Orange Juice",
-    category: "Drinks",
-    price: 600,
-    rating: 4.7,
-    reviews: 95,
-    image: "https://images.unsplash.com/photo-1600788148184-eb2a5ad0b15e?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    stockStatus: "in_stock",
-    description: "100% natural cold pressed sweet oranges.",
-  },
-  {
-    id: 404,
-    name: "Coca Cola (Can)",
-    category: "Drinks",
-    price: 500,
-    rating: 4.6,
-    reviews: 180,
-    image: "https://images.unsplash.com/photo-1600788148184-eb2a5ad0b15e?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Chilled carbonated classic soda.",
-  },
-  {
-    id: 405,
-    name: "Maltina (Bottle)",
-    category: "Drinks",
-    price: 700,
-    rating: 4.8,
-    reviews: 110,
-    image: "https://images.unsplash.com/photo-1514533450685-4a0f3fa560d8?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Premium rich Nigerian non-alcoholic malt beverage.",
-  },
-  // 5. Rice Section
-  {
-    id: 501,
-    name: "Jollof Rice Portion",
-    category: "Rice",
-    price: 1500,
-    rating: 4.9,
-    reviews: 320,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 2,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Savory tomato and bell pepper stew infused long grain parboiled rice.",
-  },
-  {
-    id: 502,
-    name: "Fried Rice Portion",
-    category: "Rice",
-    price: 1500,
-    rating: 4.8,
-    reviews: 210,
-    image: "https://images.unsplash.com/photo-1555939594-58d7cb561141?w=400&h=300&fit=crop",
-    spicyLevel: 1,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Stir fried rice cooked with fresh sweet green peas, corn, and carrots.",
-  },
-  {
-    id: 503,
-    name: "White Rice Portion",
-    category: "Rice",
-    price: 1000,
-    rating: 4.5,
-    reviews: 115,
-    image: "https://images.unsplash.com/photo-1555939594-58d7cb561141?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Plain steamed white rice portion, perfect with soups or stews.",
-  },
-  {
-    id: 504,
-    name: "Coconut Rice Portion",
-    category: "Rice",
-    price: 1600,
-    rating: 4.7,
-    reviews: 90,
-    image: "https://images.unsplash.com/photo-1555939594-58d7cb561141?w=400&h=300&fit=crop",
-    spicyLevel: 1,
-    available: true,
-    stockStatus: "in_stock",
-    description: "Parboiled rice cooked in fresh rich coconut milk and light local spices.",
-  },
-  {
-    id: 102,
-    name: "Amala",
-    category: "Swallow",
-    price: 500,
-    rating: 4.9,
-    reviews: 165,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    description: "Traditional dark yam flour swallow, smooth and delicious.",
-  },
-  {
-    id: 103,
-    name: "Pounded Yam",
-    category: "Swallow",
-    price: 700,
-    rating: 4.9,
-    reviews: 215,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    description: "Fluffy, premium pounded yam, smooth and dense.",
-  },
-  {
-    id: 104,
-    name: "Eba (Yellow Garri)",
-    category: "Swallow",
-    price: 400,
-    rating: 4.6,
-    reviews: 95,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    description: "Made from premium pan-fried cassava flakes (Garri).",
-  },
-  {
-    id: 105,
-    name: "Fufu",
-    category: "Swallow",
-    price: 400,
-    rating: 4.5,
-    reviews: 87,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    description: "Soft and sticky fermented cassava swallow.",
-  },
+function toMeal(row: any): Meal {
+  return {
+    id: Number(row.id),
+    name: row.name,
+    category: row.category,
+    price: Number(row.price),
+    rating: Number(row.rating || 0),
+    reviews: Number(row.reviews || 0),
+    image: row.image || "",
+    spicyLevel: Number(row.spicy_level || 0),
+    available: Boolean(row.available),
+    description: row.description || "",
+    stockStatus: row.stock_status || "in_stock",
+    stockQuantity: row.stock_quantity === null ? null : Number(row.stock_quantity),
+    lowStockThreshold: Number(row.low_stock_threshold || 5),
+    updatedAt: row.updated_at,
+  };
+}
 
-  // 2. Soups Section
-  {
-    id: 201,
-    name: "Egusi Soup",
-    category: "Soups",
-    price: 1200,
-    rating: 4.9,
-    reviews: 240,
-    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop",
-    spicyLevel: 2,
-    available: true,
-    description: "Rich melon seed soup cooked with spinach, palm oil, and locust beans.",
-  },
-  {
-    id: 202,
-    name: "Okra Soup",
-    category: "Soups",
-    price: 1000,
-    rating: 4.7,
-    reviews: 130,
-    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop",
-    spicyLevel: 1,
-    available: true,
-    description: "Fresh slimy okra soup cooked with local herbs and rich stock.",
-  },
-  {
-    id: 203,
-    name: "Ewedu Soup",
-    category: "Soups",
-    price: 900,
-    rating: 4.8,
-    reviews: 175,
-    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop",
-    spicyLevel: 1,
-    available: true,
-    description: "Traditional blended jute leaves soup, perfect with Gbegiri.",
-  },
-  {
-    id: 204,
-    name: "Efo Riro (Vegetable Soup)",
-    category: "Soups",
-    price: 1300,
-    rating: 4.9,
-    reviews: 185,
-    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop",
-    spicyLevel: 3,
-    available: true,
-    description: "Rich Yoruba spinach vegetable soup prepared with local spices.",
-  },
-  {
-    id: 205,
-    name: "Bitterleaf Soup",
-    category: "Soups",
-    price: 1200,
-    rating: 4.6,
-    reviews: 90,
-    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop",
-    spicyLevel: 2,
-    available: true,
-    description: "Traditional Igbo cocoyam and washed bitterleaf soup.",
-  },
+function toOrder(row: any): Order {
+  return {
+    id: row.id,
+    orderCode: row.order_code,
+    customerId: row.customer_id,
+    customerPhone: row.customer_phone,
+    customerName: row.customer_name,
+    items: row.items || [],
+    subtotal: Number(row.subtotal),
+    deliveryFee: Number(row.delivery_fee),
+    total: Number(row.total),
+    status: row.status,
+    paymentMethod: row.payment_method,
+    proofUrl: row.proof_url || undefined,
+    deliveryAddress: row.delivery_address,
+    deliveryLat: row.delivery_lat === null ? undefined : Number(row.delivery_lat),
+    deliveryLng: row.delivery_lng === null ? undefined : Number(row.delivery_lng),
+    landmark: row.landmark || undefined,
+    riderId: row.rider_id || undefined,
+    riderName: row.rider_name || undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
 
-  // 3. Proteins Section
-  {
-    id: 301,
-    name: "Fried Fish",
-    category: "Proteins",
-    price: 1500,
-    rating: 4.8,
-    reviews: 125,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 1,
-    available: true,
-    description: "Deep fried fresh croaker fish portion.",
-  },
-  {
-    id: 302,
-    name: "Seasoned Beef (2 pcs)",
-    category: "Proteins",
-    price: 800,
-    rating: 4.7,
-    reviews: 140,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 2,
-    available: true,
-    description: "Two large chunks of soft seasoned beef cooked in spicy sauce.",
-  },
-  {
-    id: 303,
-    name: "Fried Chicken Portion",
-    category: "Proteins",
-    price: 1200,
-    rating: 4.8,
-    reviews: 195,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 1,
-    available: true,
-    description: "Crispy outer crust local chicken piece, seasoned and fried.",
-  },
-  {
-    id: 304,
-    name: "Grilled Turkey",
-    category: "Proteins",
-    price: 1800,
-    rating: 4.9,
-    reviews: 115,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 2,
-    available: true,
-    description: "Spiced grilled turkey wing/drumstick portion.",
-  },
-  {
-    id: 305,
-    name: "Moin Moin",
-    category: "Proteins",
-    price: 1200,
-    rating: 4.5,
-    reviews: 74,
-    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    description: "Steamed savory bean pudding with fish and boiled egg details.",
-  },
+function toRider(row: any): Rider {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    name: row.name,
+    phone: row.phone,
+    email: row.email,
+    status: row.status,
+    activeOrders: Number(row.active_orders || 0),
+    totalDeliveries: Number(row.total_deliveries || 0),
+    rating: Number(row.rating || 0),
+    vehicleType: row.vehicle_type,
+    joinedDate: row.joined_date,
+  };
+}
 
-  // 4. Drinks Section
-  {
-    id: 401,
-    name: "Cold Bottled Water",
-    category: "Drinks",
-    price: 300,
-    rating: 4.9,
-    reviews: 230,
-    image: "https://images.unsplash.com/photo-1544432338-991c76fb7ea8?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    description: "Chilled pure premium bottled water.",
-  },
-  {
-    id: 402,
-    name: "Zobo Drink",
-    category: "Drinks",
-    price: 800,
-    rating: 4.8,
-    reviews: 145,
-    image: "https://images.unsplash.com/photo-1544432338-991c76fb7ea8?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    description: "Crimson tea brewed from hibiscus petals, ginger, and pineapple.",
-  },
-  {
-    id: 403,
-    name: "Fresh Orange Juice",
-    category: "Drinks",
-    price: 600,
-    rating: 4.7,
-    reviews: 95,
-    image: "https://images.unsplash.com/photo-1600788148184-eb2a5ad0b15e?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    description: "100% natural cold pressed sweet oranges.",
-  },
-  {
-    id: 404,
-    name: "Coca Cola (Can)",
-    category: "Drinks",
-    price: 500,
-    rating: 4.6,
-    reviews: 180,
-    image: "https://images.unsplash.com/photo-1600788148184-eb2a5ad0b15e?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    description: "Chilled carbonated classic soda.",
-  },
-  {
-    id: 405,
-    name: "Maltina (Bottle)",
-    category: "Drinks",
-    price: 700,
-    rating: 4.8,
-    reviews: 110,
-    image: "https://images.unsplash.com/photo-1514533450685-4a0f3fa560d8?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    description: "Premium rich Nigerian non-alcoholic malt beverage.",
-  },
+function toSettings(row: any): RestaurantSettings {
+  return {
+    id: 1,
+    restaurantName: row.restaurant_name,
+    restaurantLat: Number(row.restaurant_lat),
+    restaurantLng: Number(row.restaurant_lng),
+    isAcceptingOrders: Boolean(row.is_accepting_orders),
+    deliveryBaseFee: Number(row.delivery_base_fee),
+    deliveryPerKm: Number(row.delivery_per_km),
+    deliveryMinFee: Number(row.delivery_min_fee),
+    deliveryMaxFee: Number(row.delivery_max_fee),
+    deliveryRadiusKm: Number(row.delivery_radius_km),
+    openingHours: row.opening_hours || {},
+    updatedAt: row.updated_at,
+  };
+}
 
-  // 5. Rice Section
-  {
-    id: 501,
-    name: "Jollof Rice Portion",
-    category: "Rice",
-    price: 1500,
-    rating: 4.9,
-    reviews: 320,
-    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-    spicyLevel: 2,
-    available: true,
-    description: "Savory tomato and bell pepper stew infused long grain parboiled rice.",
-  },
-  {
-    id: 502,
-    name: "Fried Rice Portion",
-    category: "Rice",
-    price: 1500,
-    rating: 4.8,
-    reviews: 210,
-    image: "https://images.unsplash.com/photo-1555939594-58d7cb561141?w=400&h=300&fit=crop",
-    spicyLevel: 1,
-    available: true,
-    description: "Stir fried rice cooked with fresh sweet green peas, corn, and carrots.",
-  },
-  {
-    id: 503,
-    name: "White Rice Portion",
-    category: "Rice",
-    price: 1000,
-    rating: 4.5,
-    reviews: 115,
-    image: "https://images.unsplash.com/photo-1555939594-58d7cb561141?w=400&h=300&fit=crop",
-    spicyLevel: 0,
-    available: true,
-    description: "Plain steamed white rice portion, perfect with soups or stews.",
-  },
-  {
-    id: 504,
-    name: "Coconut Rice Portion",
-    category: "Rice",
-    price: 1600,
-    rating: 4.7,
-    reviews: 90,
-    image: "https://images.unsplash.com/photo-1555939594-58d7cb561141?w=400&h=300&fit=crop",
-    spicyLevel: 1,
-    available: true,
-    description: "Parboiled rice cooked in fresh rich coconut milk and light local spices.",
-  },
-];
+function throwOnError(error: { message: string; code?: string } | null) {
+  if (error) throw new Error(error.message);
+}
 
-const DEFAULT_RIDERS: Rider[] = [
-  {
-    id: "rider_1",
-    name: "Emeka Johnson",
-    phone: "+234 (0) 701 234 5678",
-    email: "emeka@delivery.com",
-    status: "active",
-    activeOrders: 0,
-    totalDeliveries: 156,
-    rating: 4.9,
-    vehicleType: "motorcycle",
-    joinedDate: "2026-01-01",
-  },
-  {
-    id: "rider_2",
-    name: "Chinedu Obi",
-    phone: "+234 (0) 702 345 6789",
-    email: "chinedu@delivery.com",
-    status: "active",
-    activeOrders: 0,
-    totalDeliveries: 124,
-    rating: 4.7,
-    vehicleType: "motorcycle",
-    joinedDate: "2026-01-05",
-  },
-];
+function degreesToRadians(value: number) {
+  return (value * Math.PI) / 180;
+}
 
-const INITIAL_ORDERS: Order[] = [];
+function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const dLat = degreesToRadians(lat2 - lat1);
+  const dLng = degreesToRadians(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(degreesToRadians(lat1)) *
+      Math.cos(degreesToRadians(lat2)) *
+      Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
-function readDb(): DatabaseSchema {
-  try {
-    if (!fs.existsSync(DB_FILE)) {
-      const initialDb: DatabaseSchema = {
-        meals: DEFAULT_MEALS,
-        orders: INITIAL_ORDERS,
-        riders: DEFAULT_RIDERS,
-        riderLocations: {},
+function isWithinOpeningHours(hours: RestaurantSettings["openingHours"]) {
+  const now = new Date();
+  const day = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    timeZone: "Africa/Lagos",
+  })
+    .format(now)
+    .toLowerCase();
+  const interval = hours[day];
+  if (interval === undefined) return true;
+  if (interval === null) return false;
+
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Africa/Lagos",
+  }).formatToParts(now);
+  const time = Number(parts.find((part) => part.type === "hour")?.value) * 60 +
+    Number(parts.find((part) => part.type === "minute")?.value);
+  const [openHour, openMinute] = interval.open.split(":").map(Number);
+  const [closeHour, closeMinute] = interval.close.split(":").map(Number);
+  const open = openHour * 60 + openMinute;
+  const close = closeHour * 60 + closeMinute;
+  return open <= close ? time >= open && time < close : time >= open || time < close;
+}
+
+async function normalizeItems(rawItems: unknown): Promise<{ items: OrderItem[]; subtotal: number }> {
+  if (!Array.isArray(rawItems) || rawItems.length === 0 || rawItems.length > 50) {
+    throw new HttpError("Add between 1 and 50 menu items to your order.", 400);
+  }
+  const { data: rows, error } = await client().from("meals").select("*");
+  throwOnError(error);
+  const meals = new Map<number, Meal>((rows || []).map((row) => {
+    const meal = toMeal(row);
+    return [meal.id, meal];
+  }));
+  const items: OrderItem[] = [];
+
+  for (const raw of rawItems) {
+    if (!raw || typeof raw !== "object") throw new HttpError("Order contains an invalid item.", 400);
+    const item = raw as Record<string, unknown>;
+    const quantity = Number(item.quantity);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+      throw new HttpError("Item quantities must be whole numbers between 1 and 99.", 400);
+    }
+    const notes = typeof item.notes === "string" ? item.notes.slice(0, 500) : "";
+    const isCombo = item.category === "Custom Combo";
+
+    if (isCombo) {
+      let selections: Record<string, { id: number; quantity: number }> = {};
+      try {
+        selections = JSON.parse(notes);
+      } catch {
+        throw new HttpError("A custom combo has invalid selections.", 400);
+      }
+      const canonicalSelections: Record<string, { id: number; name: string; price: number; quantity: number }> = {};
+      let comboPrice = 0;
+      for (const [category, selected] of Object.entries(selections)) {
+        const meal = meals.get(Number(selected.id));
+        const selectedQuantity = Number(selected.quantity);
+        if (
+          !meal ||
+          !meal.available ||
+          meal.category !== category ||
+          !Number.isInteger(selectedQuantity) ||
+          selectedQuantity < 1 ||
+          selectedQuantity > 99
+        ) {
+          throw new HttpError("A selected combo item is no longer available. Please review your cart.", 409);
+        }
+        comboPrice += meal.price * selectedQuantity;
+        canonicalSelections[category] = {
+          id: meal.id,
+          name: meal.name,
+          price: meal.price,
+          quantity: selectedQuantity,
+        };
+      }
+      if (Object.keys(canonicalSelections).length === 0) {
+        throw new HttpError("A custom combo must contain at least one menu item.", 400);
+      }
+      const mealName = Object.values(canonicalSelections)
+        .map((selected) => `${selected.name} (x${selected.quantity})`)
+        .join(" + ");
+      const combo: OrderItem = {
+        mealId: Number(item.mealId) || 0,
+        mealName: `Plate Combo: ${mealName}`,
+        mealPrice: comboPrice,
+        quantity,
+        notes: JSON.stringify(canonicalSelections),
       };
-      writeDb(initialDb);
-      return initialDb;
+      items.push(combo);
+      continue;
     }
-    const data = fs.readFileSync(DB_FILE, "utf-8");
-    return JSON.parse(data) as DatabaseSchema;
-  } catch (err) {
-    console.error("Error reading db", err);
-    return {
-      meals: DEFAULT_MEALS,
-      orders: INITIAL_ORDERS,
-      riders: DEFAULT_RIDERS,
-      riderLocations: {},
-    };
+
+    const meal = meals.get(Number(item.mealId));
+    if (!meal || !meal.available || meal.stockStatus === "finished") {
+      throw new HttpError("A menu item is no longer available. Please review your cart.", 409);
+    }
+    items.push({
+      mealId: meal.id,
+      mealName: meal.name,
+      mealPrice: meal.price,
+      quantity,
+      notes,
+    });
   }
+
+  return {
+    items,
+    subtotal: items.reduce((sum, item) => sum + item.mealPrice * item.quantity, 0),
+  };
 }
 
-function writeDb(data: DatabaseSchema) {
-  try {
-    const dir = path.dirname(DB_FILE);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), "utf-8");
-  } catch (err) {
-    console.error("Error writing db", err);
-  }
-}
-
-async function getMealsFromSupabase(): Promise<Meal[] | null> {
-  if (!isSupabaseConfigured() || !supabase) return null;
-
-  try {
-    const { data, error } = await supabase.from("meals").select("*").order("id", { ascending: true });
-    if (error || !data) {
-      if (error) console.error("Supabase getMeals error", error);
-      return null;
-    }
-
-    return (data as Meal[]).map((meal) => ({
-      ...meal,
-      available: meal.available ?? true,
-      stockStatus: meal.stockStatus ?? "in_stock",
-    }));
-  } catch (err) {
-    console.error("Supabase getMeals threw", err);
-    return null;
-  }
+async function createNotification(
+  order: Order,
+  type: AdminNotification["type"],
+  message: string
+) {
+  const { error } = await client().from("admin_notifications").insert({
+    type,
+    message,
+    order_id: order.id,
+    customer_name: order.customerName,
+    total: order.total,
+  });
+  throwOnError(error);
 }
 
 export const db = {
-  getMeals: async () => {
-    const fromSupabase = await getMealsFromSupabase();
-    if (fromSupabase) return fromSupabase;
-    return readDb().meals;
+  async getMeals() {
+    const { data, error } = await client().from("meals").select("*").order("category").order("name");
+    throwOnError(error);
+    return (data || []).map(toMeal);
   },
-  addMeal: async (mealData: Omit<Meal, "id">) => {
-    const existingMeals = (await getMealsFromSupabase()) ?? readDb().meals;
-    const newMeal: Meal = {
-      id: existingMeals.length > 0 ? Math.max(...existingMeals.map((m) => m.id)) + 1 : 1,
-      rating: 4.5,
-      reviews: 1,
-      ...mealData,
-    };
 
-    if (isSupabaseConfigured() && supabase) {
-      const { error } = await supabase.from("meals").insert(newMeal);
-      if (error) throw new Error(error.message);
-    } else {
-      const data = readDb();
-      data.meals.push(newMeal);
-      writeDb(data);
-    }
-    return newMeal;
+  async addMeal(
+    mealData: Pick<Meal, "name" | "category" | "price"> &
+      Partial<Omit<Meal, "id" | "name" | "category" | "price">>
+  ) {
+    const row = {
+      name: mealData.name.trim(),
+      category: mealData.category.trim(),
+      price: mealData.price,
+      rating: mealData.rating ?? 0,
+      reviews: mealData.reviews ?? 0,
+      image: mealData.image || "",
+      description: mealData.description || "",
+      spicy_level: mealData.spicyLevel || 0,
+      available: mealData.available,
+      stock_status: mealData.stockStatus || "in_stock",
+      stock_quantity: mealData.stockQuantity ?? null,
+      low_stock_threshold: mealData.lowStockThreshold || 5,
+    };
+    const { data, error } = await client().from("meals").insert(row).select("*").single();
+    throwOnError(error);
+    return toMeal(data);
   },
-  updateMeal: async (id: number, mealData: Partial<Meal>) => {
-    if (isSupabaseConfigured() && supabase) {
-      const { data, error } = await supabase
-        .from("meals")
-        .update(mealData)
-        .eq("id", id)
-        .select()
+
+  async updateMeal(id: number, changes: Partial<Meal>) {
+    const row: Record<string, unknown> = {};
+    if (changes.name !== undefined) row.name = changes.name.trim();
+    if (changes.category !== undefined) row.category = changes.category.trim();
+    if (changes.price !== undefined) row.price = changes.price;
+    if (changes.rating !== undefined) row.rating = changes.rating;
+    if (changes.reviews !== undefined) row.reviews = changes.reviews;
+    if (changes.image !== undefined) row.image = changes.image;
+    if (changes.description !== undefined) row.description = changes.description;
+    if (changes.spicyLevel !== undefined) row.spicy_level = changes.spicyLevel;
+    if (changes.available !== undefined) row.available = changes.available;
+    if (changes.stockStatus !== undefined) row.stock_status = changes.stockStatus;
+    if (changes.stockQuantity !== undefined) row.stock_quantity = changes.stockQuantity;
+    if (changes.lowStockThreshold !== undefined) row.low_stock_threshold = changes.lowStockThreshold;
+    row.updated_at = new Date().toISOString();
+    const { data, error } = await client()
+      .from("meals")
+      .update(row)
+      .eq("id", id)
+      .select("*")
+      .maybeSingle();
+    throwOnError(error);
+    return data ? toMeal(data) : null;
+  },
+
+  async deleteMeal(id: number) {
+    const { data, error } = await client().from("meals").delete().eq("id", id).select("id");
+    throwOnError(error);
+    return Boolean(data?.length);
+  },
+
+  async getRiders() {
+    const { data, error } = await client().from("riders").select("*").order("name");
+    throwOnError(error);
+    return (data || []).map(toRider);
+  },
+
+  async getRiderByUserId(userId: string) {
+    const { data, error } = await client()
+      .from("riders")
+      .select("*")
+      .eq("user_id", userId)
+      .neq("status", "inactive")
+      .maybeSingle();
+    throwOnError(error);
+    return data ? toRider(data) : null;
+  },
+
+  async addRider(
+    riderData: Pick<Rider, "name" | "phone" | "email" | "vehicleType"> &
+      Partial<Omit<Rider, "id" | "userId" | "name" | "phone" | "email" | "vehicleType">>
+  ) {
+    const { data: profile, error: profileError } = await client()
+      .from("profiles")
+      .select("id, role")
+      .eq("email", riderData.email.toLowerCase().trim())
+      .maybeSingle();
+    throwOnError(profileError);
+    if (!profile) {
+      throw new HttpError("The rider must create an account with this email before being added to the fleet.", 404);
+    }
+    if (profile.role !== "rider") {
+      const { error } = await client()
+        .from("profiles")
+        .update({ role: "rider", vehicle_type: riderData.vehicleType })
+        .eq("id", profile.id);
+      throwOnError(error);
+    }
+    const { data, error } = await client().from("riders").insert({
+      user_id: profile.id,
+      name: riderData.name.trim(),
+      phone: riderData.phone.trim(),
+      email: riderData.email.toLowerCase().trim(),
+      status: "active",
+      active_orders: 0,
+      total_deliveries: 0,
+      rating: 5,
+      vehicle_type: riderData.vehicleType,
+      joined_date: new Date().toISOString().slice(0, 10),
+    }).select("*").single();
+    throwOnError(error);
+    return toRider(data);
+  },
+
+  async deleteRider(id: string) {
+    const { data, error } = await client()
+      .from("riders")
+      .update({ status: "inactive" })
+      .eq("id", id)
+      .select("id");
+    throwOnError(error);
+    return Boolean(data?.length);
+  },
+
+  async getOrders() {
+    const { data, error } = await client().from("orders").select("*").order("created_at", { ascending: false }).limit(500);
+    throwOnError(error);
+    return (data || []).map(toOrder);
+  },
+
+  async getOrdersForRider(userId: string) {
+    const rider = await this.getRiderByUserId(userId);
+    if (!rider) return [];
+    const { data, error } = await client()
+      .from("orders")
+      .select("*")
+      .eq("rider_id", rider.id)
+      .not("status", "in", '("delivered","cancelled")')
+      .order("created_at", { ascending: false });
+    throwOnError(error);
+    return (data || []).map(toOrder);
+  },
+
+  async getOrderById(id: string) {
+    const { data, error } = await client().from("orders").select("*").eq("id", id).maybeSingle();
+    throwOnError(error);
+    return data ? toOrder(data) : null;
+  },
+
+  async getOrderByCode(code: string) {
+    const { data, error } = await client()
+      .from("orders")
+      .select("*")
+      .eq("order_code", code.toUpperCase())
+      .maybeSingle();
+    throwOnError(error);
+    return data ? toOrder(data) : null;
+  },
+
+  async getOrdersByCustomer(userId: string) {
+    const { data, error } = await client()
+      .from("orders")
+      .select("*")
+      .eq("customer_id", userId)
+      .order("created_at", { ascending: false });
+    throwOnError(error);
+    return (data || []).map(toOrder);
+  },
+
+  async createOrder(
+    input: Record<string, unknown>,
+    options: { customerId?: string; idempotencyKey?: string }
+  ) {
+    const database = client();
+    if (options.idempotencyKey) {
+      const { data: existing, error } = await database
+        .from("orders")
+        .select("*")
+        .eq("idempotency_key", options.idempotencyKey)
         .maybeSingle();
-      if (error || !data) return null;
-      return data as Meal;
+      throwOnError(error);
+      if (existing) return toOrder(existing);
     }
-    const data = readDb();
-    const idx = data.meals.findIndex((m) => m.id === id);
-    if (idx === -1) return null;
-    data.meals[idx] = { ...data.meals[idx], ...mealData };
-    writeDb(data);
-    return data.meals[idx];
-  },
-  deleteMeal: async (id: number) => {
-    if (isSupabaseConfigured() && supabase) {
-      const { error } = await supabase.from("meals").delete().eq("id", id);
-      return !error;
+
+    const settings = await this.getRestaurantSettings();
+    if (!settings.isAcceptingOrders || !isWithinOpeningHours(settings.openingHours)) {
+      throw new HttpError("The restaurant is not accepting orders right now.", 409);
     }
-    const data = readDb();
-    const idx = data.meals.findIndex((m) => m.id === id);
-    if (idx === -1) return false;
-    data.meals.splice(idx, 1);
-    writeDb(data);
-    return true;
-  },
-  getRiders: () => readDb().riders,
-  addRider: (riderData: Omit<Rider, "id">) => {
-    const data = readDb();
-    const newRider: Rider = {
-      id: "rider_" + Math.random().toString(36).substring(2, 9),
-      ...riderData,
-    };
-    data.riders.push(newRider);
-    writeDb(data);
-    return newRider;
-  },
-  deleteRider: (id: string) => {
-    const data = readDb();
-    const idx = data.riders.findIndex((r) => r.id === id);
-    if (idx === -1) return false;
-    data.riders.splice(idx, 1);
-    writeDb(data);
-    return true;
-  },
-  getOrders: () => readDb().orders,
-  getOrderById: (id: string) => {
-    const orders = readDb().orders;
-    const lower = id.toLowerCase();
-    return orders.find(
-      (o) =>
-        o.id.toLowerCase() === lower ||
-        (o.orderCode && o.orderCode.toLowerCase() === lower)
+
+    const customerName = typeof input.customerName === "string" ? input.customerName.trim().slice(0, 120) : "";
+    const customerPhone = typeof input.customerPhone === "string" ? input.customerPhone.trim().slice(0, 40) : "";
+    const deliveryAddress = typeof input.deliveryAddress === "string" ? input.deliveryAddress.trim().slice(0, 500) : "";
+    if (!customerName || !customerPhone || !deliveryAddress) {
+      throw new HttpError("Name, phone number, and delivery address are required.", 400);
+    }
+
+    const lat = input.deliveryLat === null || input.deliveryLat === undefined ? null : Number(input.deliveryLat);
+    const lng = input.deliveryLng === null || input.deliveryLng === undefined ? null : Number(input.deliveryLng);
+    if ((lat === null) !== (lng === null)) throw new HttpError("Provide both delivery coordinates or neither.", 400);
+    if (
+      (lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) ||
+      (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180))
+    ) {
+      throw new HttpError("Delivery coordinates are invalid.", 400);
+    }
+
+    let deliveryFee = Math.max(
+      settings.deliveryMinFee,
+      Math.min(settings.deliveryMaxFee, 500)
     );
-  },
-  getOrderByCode: (code: string) => {
-    const orders = readDb().orders;
-    const lower = code.toLowerCase();
-    return orders.find(
-      (o) =>
-        (o.orderCode && o.orderCode.toLowerCase() === lower) ||
-        o.id.toLowerCase() === lower
-    );
-  },
-  getOrdersByPhone: (phone: string) => readDb().orders.filter((o) => o.customerPhone === phone),
-  cancelOrder: (id: string, reason?: string) => {
-    const data = readDb();
-    const idx = data.orders.findIndex((o) => o.id === id);
-    if (idx === -1) return null;
-    const cancellable = ["pending_payment", "payment_under_review"];
-    if (!cancellable.includes(data.orders[idx].status)) return null;
-    data.orders[idx].status = "cancelled";
-    if (reason) (data.orders[idx] as any).cancelReason = reason;
-    writeDb(data);
-    broadcastOrderUpdate(id, data.orders[idx]);
-    return data.orders[idx];
-  },
-  createOrder: (orderData: Omit<Order, "id" | "createdAt" | "status">) => {
-    const data = readDb();
-    const newOrder: Order = {
-      id: "order_" + Math.random().toString(36).substring(2, 9),
-      createdAt: new Date().toISOString(),
+    if (lat !== null && lng !== null) {
+      const distance = distanceKm(settings.restaurantLat, settings.restaurantLng, lat, lng);
+      if (distance > settings.deliveryRadiusKm) {
+        throw new HttpError("This delivery address is outside the current delivery area.", 400);
+      }
+      deliveryFee = Math.max(
+        settings.deliveryMinFee,
+        Math.min(settings.deliveryMaxFee, Math.round(settings.deliveryBaseFee + distance * settings.deliveryPerKm))
+      );
+    }
+
+    const { items, subtotal } = await normalizeItems(input.items);
+    const paymentMethod = input.paymentMethod;
+    if (paymentMethod !== "paystack" && paymentMethod !== "bank_transfer") {
+      throw new HttpError("Select a supported checkout option.", 400);
+    }
+
+    const { data, error } = await database.from("orders").insert({
+      customer_id: options.customerId || null,
+      customer_name: customerName,
+      customer_phone: customerPhone,
+      items,
+      subtotal,
+      delivery_fee: deliveryFee,
+      total: subtotal + deliveryFee,
       status: "pending_payment",
-      ...orderData,
-    };
-    data.orders.push(newOrder);
-    writeDb(data);
-    return newOrder;
-  },
-  updateOrder: (id: string, orderData: Partial<Order>) => {
-    const data = readDb();
-    const idx = data.orders.findIndex((o) => o.id === id);
-    if (idx === -1) return null;
-    data.orders[idx] = { ...data.orders[idx], ...orderData };
-    writeDb(data);
-    return data.orders[idx];
-  },
-  updateOrderStatus: (id: string, status: any) => {
-    const data = readDb();
-    const idx = data.orders.findIndex((o) => o.id === id);
-    if (idx === -1) return null;
-    data.orders[idx].status = status;
-    writeDb(data);
-    
-    // Broadcast status change to SSE subscribers
-    broadcastOrderUpdate(id, data.orders[idx]);
-    return data.orders[idx];
-  },
-  confirmPayment: (id: string) => {
-    const data = readDb();
-    const idx = data.orders.findIndex((o) => o.id === id);
-    if (idx === -1) return null;
-    
-    const randomCode = "ZLK-" + Math.floor(1000 + Math.random() * 9000);
-    data.orders[idx].status = "payment_confirmed";
-    data.orders[idx].orderCode = randomCode;
-    writeDb(data);
-    
-    broadcastOrderUpdate(id, data.orders[idx]);
-    return data.orders[idx];
-  },
-  assignRider: (orderId: string, riderId: string) => {
-    const data = readDb();
-    const orderIdx = data.orders.findIndex((o) => o.id === orderId);
-    const rider = data.riders.find((r) => r.id === riderId);
-    if (orderIdx === -1 || !rider) return null;
-    
-    data.orders[orderIdx].riderId = riderId;
-    data.orders[orderIdx].riderName = rider.name;
-    data.orders[orderIdx].status = "preparing";
-    
-    // Increment active orders for rider
-    const rIdx = data.riders.findIndex((r) => r.id === riderId);
-    if (rIdx !== -1) {
-      data.riders[rIdx].status = "on_delivery";
-      data.riders[rIdx].activeOrders++;
+      payment_method: paymentMethod,
+      delivery_address: deliveryAddress,
+      delivery_lat: lat,
+      delivery_lng: lng,
+      landmark: typeof input.landmark === "string" ? input.landmark.trim().slice(0, 300) : null,
+      idempotency_key: options.idempotencyKey || null,
+    }).select("*").single();
+    if (error?.code === "23505" && options.idempotencyKey) {
+      const { data: existing, error: lookupError } = await database
+        .from("orders")
+        .select("*")
+        .eq("idempotency_key", options.idempotencyKey)
+        .maybeSingle();
+      throwOnError(lookupError);
+      if (existing) return toOrder(existing);
     }
-    
-    writeDb(data);
-    broadcastOrderUpdate(orderId, data.orders[orderIdx]);
-    return data.orders[orderIdx];
+    throwOnError(error);
+
+    const order = toOrder(data);
+    const { error: historyError } = await client().from("order_status_history").insert({
+      order_id: order.id,
+      status: order.status,
+      changed_by: options.customerId || null,
+    });
+    throwOnError(historyError);
+    await createNotification(order, "new_order", `New order from ${order.customerName}`);
+    return order;
   },
-  updateRiderLocation: (riderId: string, lat: number, lng: number) => {
-    const data = readDb();
-    const loc: RiderLocation = {
-      riderId,
+
+  async updateOrderStatus(id: string, status: OrderStatus, changedBy?: string) {
+    const order = await this.getOrderById(id);
+    if (!order) return null;
+    if (!canTransitionOrder(order.status, status)) {
+      throw new HttpError(`Cannot move an order from ${order.status} to ${status}.`, 409);
+    }
+
+    const { data, error } = await client()
+      .from("orders")
+      .update({ status, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("status", order.status)
+      .select("*")
+      .maybeSingle();
+    throwOnError(error);
+    if (!data) throw new HttpError("Order changed while you were updating it. Refresh and try again.", 409);
+
+    const updated = toOrder(data);
+    const { error: historyError } = await client().from("order_status_history").insert({
+      order_id: id,
+      status,
+      changed_by: changedBy || null,
+    });
+    throwOnError(historyError);
+    if (status === "delivered" && updated.riderId) {
+      const { data: rider, error: riderError } = await client().from("riders").select("total_deliveries, active_orders").eq("id", updated.riderId).maybeSingle();
+      throwOnError(riderError);
+      if (rider) {
+        const { error: updateError } = await client().from("riders").update({
+          total_deliveries: rider.total_deliveries + 1,
+          active_orders: Math.max(0, rider.active_orders - 1),
+          status: rider.active_orders <= 1 ? "active" : "on_delivery",
+        }).eq("id", updated.riderId);
+        throwOnError(updateError);
+      }
+    }
+    await createNotification(updated, "order_status", `Order ${updated.orderCode} is now ${status.replace(/_/g, " ")}`);
+    return updated;
+  },
+
+  async confirmPayment(id: string, changedBy?: string) {
+    return this.updateOrderStatus(id, "payment_confirmed", changedBy);
+  },
+
+  async cancelOrder(id: string, reason: string | undefined, changedBy?: string) {
+    const order = await this.getOrderById(id);
+    if (!order) return null;
+    if (!["pending_payment", "payment_under_review", "payment_confirmed", "preparing"].includes(order.status)) {
+      throw new HttpError("This order can no longer be cancelled.", 409);
+    }
+    const cancelled = await this.updateOrderStatus(id, "cancelled", changedBy);
+    if (!cancelled) return null;
+    if (reason) {
+      const { error } = await client().from("orders")
+        .update({ cancel_reason: reason.slice(0, 300) })
+        .eq("id", id);
+      throwOnError(error);
+    }
+    return cancelled;
+  },
+
+  async assignRider(orderId: string, riderId: string, changedBy?: string) {
+    const { data: riderRow, error: riderError } = await client()
+      .from("riders")
+      .select("*")
+      .eq("id", riderId)
+      .eq("status", "active")
+      .maybeSingle();
+    throwOnError(riderError);
+    if (!riderRow) throw new HttpError("Select an active rider.", 400);
+    const order = await this.getOrderById(orderId);
+    if (!order || !["payment_confirmed", "preparing"].includes(order.status)) {
+      throw new HttpError("Only confirmed orders can be assigned to a rider.", 409);
+    }
+    const nextStatus: OrderStatus = order.status === "payment_confirmed" ? "preparing" : order.status;
+    const { data, error } = await client().from("orders").update({
+      rider_id: riderId,
+      rider_name: riderRow.name,
+      status: nextStatus,
+      updated_at: new Date().toISOString(),
+    }).eq("id", orderId).eq("status", order.status).select("*").maybeSingle();
+    throwOnError(error);
+    if (!data) throw new HttpError("Order changed while assigning the rider. Refresh and try again.", 409);
+    const { error: riderUpdateError } = await client().from("riders").update({
+      status: "on_delivery",
+      active_orders: riderRow.active_orders + 1,
+    }).eq("id", riderId);
+    throwOnError(riderUpdateError);
+    if (nextStatus !== order.status) {
+        const { error: historyError } = await client().from("order_status_history").insert({ order_id: orderId, status: nextStatus, changed_by: changedBy || null });
+        throwOnError(historyError);
+    }
+    const updated = toOrder(data);
+    await createNotification(updated, "order_status", `A rider was assigned to order ${updated.orderCode}`);
+    return updated;
+  },
+
+  async updateRiderLocation(userId: string, lat: number, lng: number) {
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+      throw new HttpError("Location coordinates are invalid.", 400);
+    }
+    const rider = await this.getRiderByUserId(userId);
+    if (!rider) throw new HttpError("No rider profile is linked to this account.", 404);
+    const row = {
+      rider_id: rider.id,
       lat,
       lng,
-      updatedAt: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     };
-    data.riderLocations[riderId] = loc;
-    writeDb(data);
-    
-    // Find all active orders for this rider and broadcast coordinates
-    data.orders.forEach((order) => {
-      if (order.riderId === riderId && order.status === "out_for_delivery") {
-        broadcastOrderUpdate(order.id, order, loc);
+    const { data, error } = await client().from("rider_locations").upsert(row).select("*").single();
+    throwOnError(error);
+    return {
+      riderId: data.rider_id,
+      lat: Number(data.lat),
+      lng: Number(data.lng),
+      updatedAt: data.updated_at,
+    } as RiderLocation;
+  },
+
+  async getRiderLocation(riderId: string) {
+    const { data, error } = await client().from("rider_locations").select("*").eq("rider_id", riderId).maybeSingle();
+    throwOnError(error);
+    return data ? {
+      riderId: data.rider_id,
+      lat: Number(data.lat),
+      lng: Number(data.lng),
+      updatedAt: data.updated_at,
+    } as RiderLocation : null;
+  },
+
+  async updateProof(id: string, proofUrl: string) {
+    const { data, error } = await client().from("orders").update({
+      proof_url: proofUrl,
+      status: "payment_under_review",
+      updated_at: new Date().toISOString(),
+    }).eq("id", id).eq("status", "pending_payment").select("*").maybeSingle();
+    throwOnError(error);
+    return data ? toOrder(data) : null;
+  },
+
+  async getRestaurantSettings() {
+    const { data, error } = await client().from("restaurant_settings").select("*").eq("id", 1).single();
+    throwOnError(error);
+    return toSettings(data);
+  },
+
+  async updateRestaurantSettings(changes: Partial<RestaurantSettings>) {
+    const row: Record<string, unknown> = {};
+    if (changes.restaurantName !== undefined) row.restaurant_name = changes.restaurantName.trim();
+    if (changes.restaurantLat !== undefined) row.restaurant_lat = changes.restaurantLat;
+    if (changes.restaurantLng !== undefined) row.restaurant_lng = changes.restaurantLng;
+    if (changes.isAcceptingOrders !== undefined) row.is_accepting_orders = changes.isAcceptingOrders;
+    if (changes.deliveryBaseFee !== undefined) row.delivery_base_fee = changes.deliveryBaseFee;
+    if (changes.deliveryPerKm !== undefined) row.delivery_per_km = changes.deliveryPerKm;
+    if (changes.deliveryMinFee !== undefined) row.delivery_min_fee = changes.deliveryMinFee;
+    if (changes.deliveryMaxFee !== undefined) row.delivery_max_fee = changes.deliveryMaxFee;
+    if (changes.deliveryRadiusKm !== undefined) row.delivery_radius_km = changes.deliveryRadiusKm;
+    if (changes.openingHours !== undefined) row.opening_hours = changes.openingHours;
+    row.updated_at = new Date().toISOString();
+    const { data, error } = await client().from("restaurant_settings")
+      .update(row).eq("id", 1).select("*").single();
+    throwOnError(error);
+    return toSettings(data);
+  },
+
+  async getAdminNotifications() {
+    const { data, error } = await client().from("admin_notifications")
+      .select("*").order("created_at", { ascending: false }).limit(50);
+    throwOnError(error);
+    return (data || []).map((row): AdminNotification => ({
+      id: String(row.id),
+      type: row.type,
+      message: row.message,
+      orderId: row.order_id,
+      customerName: row.customer_name,
+      total: Number(row.total),
+      createdAt: row.created_at,
+      read: row.is_read,
+    }));
+  },
+
+  async markAdminNotificationsRead() {
+    const { error } = await client().from("admin_notifications").update({ is_read: true }).eq("is_read", false);
+    throwOnError(error);
+  },
+
+  async getAnalytics() {
+    const orders = await this.getOrders();
+    const now = new Date();
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(now);
+    const revenueStatuses: OrderStatus[] = ["payment_confirmed", "preparing", "assigned_to_rider", "out_for_delivery", "delivered"];
+    const revenueOrders = orders.filter((order) => revenueStatuses.includes(order.status));
+    const todayOrders = revenueOrders.filter((order) =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date(order.createdAt)) === today
+    );
+    const daily: Record<string, number> = {};
+    const meals: Record<string, { sold: number; revenue: number }> = {};
+    const hours: Record<string, number> = {};
+    for (const order of revenueOrders) {
+      const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date(order.createdAt));
+      daily[date] = (daily[date] || 0) + order.total;
+      const hour = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "numeric", hour12: true }).format(new Date(order.createdAt));
+      hours[hour] = (hours[hour] || 0) + 1;
+      for (const item of order.items) {
+        const stats = meals[item.mealName] || { sold: 0, revenue: 0 };
+        stats.sold += item.quantity;
+        stats.revenue += item.mealPrice * item.quantity;
+        meals[item.mealName] = stats;
       }
-    });
-    return loc;
+    }
+    return {
+      todayOrders: todayOrders.length,
+      todayRevenue: todayOrders.reduce((sum, order) => sum + order.total, 0),
+      totalRevenue: revenueOrders.reduce((sum, order) => sum + order.total, 0),
+      statusCounts: orders.reduce((counts: Record<string, number>, order) => {
+        counts[order.status] = (counts[order.status] || 0) + 1;
+        return counts;
+      }, {}),
+      dailyRevenue: Object.entries(daily).sort(([a], [b]) => a.localeCompare(b)).map(([date, revenue]) => ({ date, revenue })),
+      topMeals: Object.entries(meals).map(([name, value]) => ({ name, ...value })).sort((a, b) => b.sold - a.sold).slice(0, 5),
+      peakHours: Object.entries(hours).sort((a, b) => a[0].localeCompare(b[0])).map(([hour, count]) => ({ hour, orders: count })),
+    };
   },
 };
-
-// Admin SSE client registry
-const adminSseClients: any[] = [];
-
-export function registerAdminSseClient(res: any) {
-  adminSseClients.push(res);
-}
-
-export function unregisterAdminSseClient(res: any) {
-  const idx = adminSseClients.indexOf(res);
-  if (idx !== -1) adminSseClients.splice(idx, 1);
-}
-
-export function broadcastAdminNotification(notification: AdminNotification) {
-  adminSseClients.forEach((client) => {
-    client.write(`data: ${JSON.stringify(notification)}\n\n`);
-  });
-}
-
-// SSE connections registry
-const sseClients: Record<string, any[]> = {};
-
-export function registerSseClient(orderId: string, res: any) {
-  if (!sseClients[orderId]) {
-    sseClients[orderId] = [];
-  }
-  sseClients[orderId].push(res);
-}
-
-export function unregisterSseClient(res: any) {
-  Object.keys(sseClients).forEach((orderId) => {
-    sseClients[orderId] = sseClients[orderId].filter((client) => client !== res);
-  });
-}
-
-function broadcastOrderUpdate(orderId: string, order: Order, location?: RiderLocation) {
-  const clients = sseClients[orderId] || [];
-  clients.forEach((client) => {
-    client.write(`data: ${JSON.stringify({ order, location })}\n\n`);
-  });
-}
