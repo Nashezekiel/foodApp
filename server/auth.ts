@@ -1,6 +1,6 @@
-import { NextFunction, Request, Response } from "express";
-import { supabaseAdmin, supabaseAuth } from "./supabase";
-import { User } from "../shared/api";
+import type { NextFunction, Request, Response } from "express";
+import { supabaseAdmin, supabaseAuth } from "./supabase.js";
+import type { User } from "../shared/api.js";
 
 export interface AuthenticatedUser {
   id: string;

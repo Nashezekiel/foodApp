@@ -2,10 +2,10 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { z } from "zod";
-import { db } from "./db";
-import { authenticate, authenticateOptional, requireRole } from "./auth";
-import { HttpError } from "./errors";
-import { OrderStatus, RestaurantSettings, StockStatus } from "../shared/api";
+import { db } from "./db.js";
+import { authenticate, authenticateOptional, requireRole } from "./auth.js";
+import { HttpError } from "./errors.js";
+import type { OrderStatus, RestaurantSettings, StockStatus } from "../shared/api.js";
 
 const mealSchema = z.object({
   name: z.string().trim().min(1).max(120),

@@ -1,4 +1,4 @@
-import { OrderStatus } from "../shared/api";
+import type { OrderStatus } from "../shared/api.js";
 
 const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   pending_payment: ["payment_under_review", "payment_confirmed", "cancelled"],

@@ -1,7 +1,7 @@
-import { Order, OrderItem, OrderStatus, Meal, Rider, RiderLocation, RestaurantSettings, AdminNotification } from "../shared/api";
-import { canTransitionOrder } from "./orderRules";
-import { isSupabaseConfigured, supabaseAdmin } from "./supabase";
-import { HttpError } from "./errors";
+import type { Order, OrderItem, OrderStatus, Meal, Rider, RiderLocation, RestaurantSettings, AdminNotification } from "../shared/api.js";
+import { canTransitionOrder } from "./orderRules.js";
+import { isSupabaseConfigured, supabaseAdmin } from "./supabase.js";
+import { HttpError } from "./errors.js";
 
 function client() {
   if (!isSupabaseConfigured() || !supabaseAdmin) {
