@@ -1,21 +1,21 @@
 {
-  "name": "Zeplynk Eats",
-  "short_name": "ZeplynkEats",
-  "description": "Order authentic Nigerian meals and track your delivery live in Kaduna",
+  "name": "Joaquin Bakery",
+  "short_name": "Joaquin",
+  "description": "Order breads, pastries, cakes and bakery boxes for delivery.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#f97316",
+  "background_color": "#FBF6EE",
+  "theme_color": "#A34B35",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%23f97316'/><text y='145' x='20' font-size='140'>🍛</text></svg>",
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%23A34B35'/><text y='145' x='20' font-size='140'>🥐</text></svg>",
       "sizes": "192x192",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     },
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='80' fill='%23f97316'/><text y='400' x='40' font-size='380'>🍛</text></svg>",
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='80' fill='%23A34B35'/><text y='400' x='40' font-size='380'>🥐</text></svg>",
       "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "any maskable"
@@ -24,9 +24,9 @@
   "categories": ["food", "shopping"],
   "shortcuts": [
     {
-      "name": "Browse Menu",
+      "name": "Browse Bakery",
       "url": "/menu",
-      "description": "View our full Nigerian food menu"
+      "description": "Browse breads, pastries, cakes, drinks and bakery boxes"
     },
     {
       "name": "Track Order",

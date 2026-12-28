@@ -1,4 +1,4 @@
-const CACHE_NAME = "zeplynk-app-v1";
+const CACHE_NAME = "joaquin-bakery-app-v2";
 const APP_SHELL = ["/", "/manifest.json"];
 
 self.addEventListener("install", (event) => {

@@ -99,9 +99,9 @@ export default function AdminRiders() {
           <div className="flex items-center justify-between gap-4">
             <Link to="/admin/dashboard" className="flex items-center gap-1 sm:gap-2">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-orange-500 flex items-center justify-center text-white font-bold text-sm sm:text-lg">
-                Z
+                J
               </div>
-              <h1 className="text-lg sm:text-2xl font-bold text-gray-900">Zeplynk Admin</h1>
+              <h1 className="text-lg sm:text-2xl font-bold text-gray-900">Joaquin Bakery Admin</h1>
             </Link>
             <div className="flex items-center gap-2">
               <Button

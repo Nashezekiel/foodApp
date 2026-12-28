@@ -1,4 +1,4 @@
--- Apply after creating the Supabase project. This schema stores restaurant
+-- Apply after creating the Supabase project. This schema stores bakery
 -- operations in Postgres; all privileged writes go through the Express API.
 
 create extension if not exists pgcrypto;
@@ -46,30 +46,30 @@ insert into public.meals (
   available, stock_status, description
 )
 values
-  (101, 'Semo', 'Swallow', 500, 4.8, 110, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 0, true, 'in_stock', 'Fluffy and smooth Semolina swallow, perfectly steamed.'),
-  (102, 'Amala', 'Swallow', 500, 4.9, 165, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 0, true, 'in_stock', 'Traditional dark yam flour swallow, smooth and delicious.'),
-  (103, 'Pounded Yam', 'Swallow', 700, 4.9, 215, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 0, true, 'in_stock', 'Fluffy, premium pounded yam, smooth and dense.'),
-  (104, 'Eba (Yellow Garri)', 'Swallow', 400, 4.6, 95, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 0, true, 'in_stock', 'Made from premium pan-fried cassava flakes (Garri).'),
-  (105, 'Fufu', 'Swallow', 400, 4.5, 87, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 0, true, 'in_stock', 'Soft and sticky fermented cassava swallow.'),
-  (201, 'Egusi Soup', 'Soups', 1200, 4.9, 240, 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop', 2, true, 'in_stock', 'Rich melon seed soup cooked with spinach, palm oil, and locust beans.'),
-  (202, 'Okra Soup', 'Soups', 1000, 4.7, 130, 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop', 1, true, 'in_stock', 'Fresh slimy okra soup cooked with local herbs and rich stock.'),
-  (203, 'Ewedu Soup', 'Soups', 900, 4.8, 175, 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop', 1, true, 'in_stock', 'Traditional blended jute leaves soup, perfect with Gbegiri.'),
-  (204, 'Efo Riro (Vegetable Soup)', 'Soups', 1300, 4.9, 185, 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop', 3, true, 'in_stock', 'Rich Yoruba spinach vegetable soup prepared with local spices.'),
-  (205, 'Bitterleaf Soup', 'Soups', 1200, 4.6, 90, 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop', 2, true, 'in_stock', 'Traditional Igbo cocoyam and washed bitterleaf soup.'),
-  (301, 'Fried Fish', 'Proteins', 1500, 4.8, 125, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 1, true, 'in_stock', 'Deep fried fresh croaker fish portion.'),
-  (302, 'Seasoned Beef (2 pcs)', 'Proteins', 800, 4.7, 140, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 2, true, 'in_stock', 'Two large chunks of soft seasoned beef cooked in spicy sauce.'),
-  (303, 'Fried Chicken Portion', 'Proteins', 1200, 4.8, 195, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 1, true, 'in_stock', 'Crispy outer crust local chicken piece, seasoned and fried.'),
-  (304, 'Grilled Turkey', 'Proteins', 1800, 4.9, 115, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 2, true, 'in_stock', 'Spiced grilled turkey wing/drumstick portion.'),
-  (305, 'Moin Moin', 'Proteins', 1200, 4.5, 74, 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop', 0, true, 'in_stock', 'Steamed savory bean pudding with fish and boiled egg details.'),
-  (401, 'Cold Bottled Water', 'Drinks', 300, 4.9, 230, 'https://images.unsplash.com/photo-1544432338-991c76fb7ea8?w=400&h=300&fit=crop', 0, true, 'in_stock', 'Chilled pure premium bottled water.'),
-  (402, 'Zobo Drink', 'Drinks', 800, 4.8, 145, 'https://images.unsplash.com/photo-1544432338-991c76fb7ea8?w=400&h=300&fit=crop', 0, true, 'in_stock', 'Crimson tea brewed from hibiscus petals, ginger, and pineapple.'),
-  (403, 'Fresh Orange Juice', 'Drinks', 600, 4.7, 95, 'https://images.unsplash.com/photo-1600788148184-eb2a5ad0b15e?w=400&h=300&fit=crop', 0, true, 'in_stock', '100% natural cold pressed sweet oranges.'),
-  (404, 'Coca Cola (Can)', 'Drinks', 500, 4.6, 180, 'https://images.unsplash.com/photo-1600788148184-eb2a5ad0b15e?w=400&h=300&fit=crop', 0, true, 'in_stock', 'Chilled carbonated classic soda.'),
-  (405, 'Maltina (Bottle)', 'Drinks', 700, 4.8, 110, 'https://images.unsplash.com/photo-1514533450685-4a0f3fa560d8?w=400&h=300&fit=crop', 0, true, 'in_stock', 'Premium rich Nigerian non-alcoholic malt beverage.'),
-  (501, 'Jollof Rice Portion', 'Rice', 1500, 4.9, 320, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop', 2, true, 'in_stock', 'Savory tomato and bell pepper stew infused long grain parboiled rice.'),
-  (502, 'Fried Rice Portion', 'Rice', 1500, 4.8, 210, 'https://images.unsplash.com/photo-1555939594-58d7cb561141?w=400&h=300&fit=crop', 1, true, 'in_stock', 'Stir fried rice cooked with fresh sweet green peas, corn, and carrots.'),
-  (503, 'White Rice Portion', 'Rice', 1000, 4.5, 115, 'https://images.unsplash.com/photo-1555939594-58d7cb561141?w=400&h=300&fit=crop', 0, true, 'in_stock', 'Plain steamed white rice portion, perfect with soups or stews.'),
-  (504, 'Coconut Rice Portion', 'Rice', 1600, 4.7, 90, 'https://images.unsplash.com/photo-1555939594-58d7cb561141?w=400&h=300&fit=crop', 1, true, 'in_stock', 'Parboiled rice cooked in fresh rich coconut milk and light local spices.')
+  (101, 'Soft White Loaf', 'Breads', 2200, 0, 0, 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A soft everyday loaf with a tender crumb, ready for breakfast or a quick sandwich.'),
+  (102, 'Agege Bread', 'Breads', 1800, 0, 0, 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A pillowy, slightly sweet loaf inspired by a much-loved Nigerian bread classic.'),
+  (103, 'Whole Wheat Loaf', 'Breads', 2500, 0, 0, 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A hearty sliced loaf with a warm, nutty flavour.'),
+  (104, 'Coconut Bread', 'Breads', 2200, 0, 0, 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A fragrant, gently sweet loaf with a hint of coconut.'),
+  (105, 'Brioche Loaf', 'Breads', 3000, 0, 0, 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A rich, buttery loaf with a soft golden crumb.'),
+  (201, 'Butter Croissant', 'Pastries', 1500, 0, 0, 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A flaky, golden pastry with delicate buttery layers.'),
+  (202, 'Chocolate Croissant', 'Pastries', 1800, 0, 0, 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A crisp, layered croissant filled with chocolate.'),
+  (203, 'Classic Meat Pie', 'Pastries', 1200, 0, 0, 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A golden pastry filled with a savoury, well-seasoned filling.'),
+  (204, 'Chicken Pie', 'Pastries', 1400, 0, 0, 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A flaky hand pie with a comforting chicken filling.'),
+  (205, 'Sausage Roll', 'Pastries', 1000, 0, 0, 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A savoury sausage wrapped in crisp, golden pastry.'),
+  (301, 'Vanilla Cupcake', 'Cakes & Treats', 1000, 0, 0, 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A light vanilla cupcake with a smooth buttercream topping.'),
+  (302, 'Chocolate Cupcake', 'Cakes & Treats', 1200, 0, 0, 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A soft chocolate cupcake finished with a rich chocolate topping.'),
+  (303, 'Fudge Brownie', 'Cakes & Treats', 1400, 0, 0, 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A dense, chocolatey brownie with a fudgy centre.'),
+  (304, 'Banana Bread Slice', 'Cakes & Treats', 1100, 0, 0, 'https://images.unsplash.com/photo-1608198093002-ad4e0054841a?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A tender slice of banana bread with a gently sweet flavour.'),
+  (305, 'Mini Vanilla Cake', 'Cakes & Treats', 4500, 0, 0, 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A small vanilla cake for sharing or a simple celebration.'),
+  (401, 'Bottled Water', 'Drinks', 500, 0, 0, 'https://images.unsplash.com/photo-1544432338-991c76fb7ea8?w=900&h=700&fit=crop', 0, true, 'in_stock', 'Chilled bottled water to enjoy alongside your bake.'),
+  (402, 'Fresh Orange Juice', 'Drinks', 1500, 0, 0, 'https://images.unsplash.com/photo-1600788148184-eb2a5ad0b15e?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A bright, citrusy drink served chilled.'),
+  (403, 'Iced Coffee', 'Drinks', 1800, 0, 0, 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A cool coffee drink that pairs well with a sweet treat.'),
+  (404, 'Hot Chocolate', 'Drinks', 1600, 0, 0, 'https://images.unsplash.com/photo-1542990253-0b8be5b0bfb7?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A cosy cup of chocolate for a slow, sweet moment.'),
+  (405, 'Vanilla Milkshake', 'Drinks', 2200, 0, 0, 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A creamy vanilla drink, served cold.'),
+  (501, 'Morning Treat Box', 'Bakery Boxes', 8500, 0, 0, 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A ready-made breakfast assortment of pastries and sweet bites.'),
+  (502, 'Pastry Mix Box', 'Bakery Boxes', 7500, 0, 0, 'https://images.unsplash.com/photo-1509365465985-25d11c17e812?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A shareable selection of assorted bakery pastries.'),
+  (503, 'Bread & Spread Box', 'Bakery Boxes', 6500, 0, 0, 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A simple sharing box built around fresh bread and accompaniments.'),
+  (504, 'Celebration Box', 'Bakery Boxes', 12000, 0, 0, 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=900&h=700&fit=crop', 0, true, 'in_stock', 'A celebratory assortment of small cakes and sweet treats.')
 on conflict (id) do nothing;
 
 select setval('public.meals_id_seq', coalesce(max(id), 0) + 1, false) from public.meals;
@@ -147,12 +147,13 @@ create table if not exists public.orders (
   subtotal numeric(12, 2) not null check (subtotal >= 0),
   delivery_fee numeric(12, 2) not null check (delivery_fee >= 0),
   total numeric(12, 2) not null check (total >= 0),
-  status text not null default 'pending_payment'
+  status text not null default 'pending_confirmation'
     check (status in (
-      'pending_payment', 'payment_under_review', 'payment_confirmed',
+      'pending_payment', 'pending_confirmation', 'payment_under_review', 'payment_confirmed',
       'preparing', 'assigned_to_rider', 'out_for_delivery', 'delivered', 'cancelled'
     )),
-  payment_method text not null check (payment_method in ('paystack', 'bank_transfer')),
+  payment_method text not null default 'unpaid'
+    check (payment_method in ('unpaid', 'paystack', 'bank_transfer')),
   proof_url text,
   delivery_address text not null,
   delivery_lat double precision,
@@ -188,7 +189,7 @@ create table if not exists public.rider_locations (
 
 create table if not exists public.restaurant_settings (
   id integer primary key default 1 check (id = 1),
-  restaurant_name text not null default 'Zeplynk Eats',
+  restaurant_name text not null default 'Joaquin Bakery',
   restaurant_lat double precision not null default 10.5105,
   restaurant_lng double precision not null default 7.4165,
   is_accepting_orders boolean not null default true,

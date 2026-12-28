@@ -53,6 +53,7 @@ export default function OrderConfirmation() {
 
   const isPaystack = order.paymentMethod === "paystack";
   const isBankTransfer = order.paymentMethod === "bank_transfer";
+  const isAwaitingConfirmation = order.status === "pending_confirmation";
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50/60 via-white to-amber-50/30 flex flex-col pb-24 md:pb-0">
@@ -67,11 +68,13 @@ export default function OrderConfirmation() {
             </div>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 mt-5 tracking-tight">
-            Order Confirmed! 🎉
+            {isAwaitingConfirmation ? "Order Received!" : "Order Confirmed!"} 🎉
           </h1>
           <p className="text-sm text-gray-500 mt-2">
-            {isPaystack
-              ? "Your payment is confirmed. Kitchen is being notified now."
+            {isAwaitingConfirmation
+              ? "Your order is with the bakery. A team member will contact you to confirm it."
+              : isPaystack
+              ? "Your payment is confirmed. The bakery is being notified now."
               : "Your order was placed! Awaiting payment verification by admin."}
           </p>
         </div>
@@ -79,7 +82,7 @@ export default function OrderConfirmation() {
         {/* Order Code Card */}
         <div
           className={`rounded-2xl p-5 mb-6 text-center border-2 ${
-            isPaystack
+            !isAwaitingConfirmation && isPaystack
               ? "bg-green-50 border-green-200"
               : "bg-amber-50 border-amber-200"
           }`}
@@ -112,11 +115,21 @@ export default function OrderConfirmation() {
                 {order.id}
               </p>
               <p className="text-xs text-amber-700 mt-2 font-semibold">
-                Order code will be assigned after payment confirmation
+                Keep this reference to track your order
               </p>
             </>
           )}
         </div>
+
+        {isAwaitingConfirmation && (
+          <div className="bg-white rounded-2xl border border-orange-200 p-5 mb-6 space-y-2">
+            <div className="font-bold text-gray-900 text-sm">What happens next?</div>
+            <p className="text-xs text-gray-600 leading-relaxed">
+              The bakery will review your items and delivery details, then contact you to confirm
+              the order and arrange payment directly. No online payment has been taken.
+            </p>
+          </div>
+        )}
 
         {/* Bank Transfer Alert */}
         {isBankTransfer && (
@@ -173,7 +186,7 @@ export default function OrderConfirmation() {
                 <span>₦{order.deliveryFee.toLocaleString()}</span>
               </div>
               <div className="flex justify-between font-black text-sm text-gray-900 pt-1 border-t border-gray-100">
-                <span>Total Paid</span>
+                <span>Order Total</span>
                 <span className="text-orange-600">₦{order.total.toLocaleString()}</span>
               </div>
             </div>
@@ -198,7 +211,7 @@ export default function OrderConfirmation() {
         <div className="flex items-center gap-3 bg-orange-50 border border-orange-100 rounded-2xl p-4 mb-8 text-sm text-orange-900">
           <Clock className="w-5 h-5 text-orange-500 flex-shrink-0" />
           <p>
-            <strong>Estimated delivery:</strong> 30–45 minutes after payment confirmation.
+            <strong>Estimated delivery:</strong> 30–45 minutes after the bakery confirms your order.
           </p>
         </div>
 

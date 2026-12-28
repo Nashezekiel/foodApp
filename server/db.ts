@@ -135,7 +135,7 @@ function isWithinOpeningHours(hours: RestaurantSettings["openingHours"]) {
 
 async function normalizeItems(rawItems: unknown): Promise<{ items: OrderItem[]; subtotal: number }> {
   if (!Array.isArray(rawItems) || rawItems.length === 0 || rawItems.length > 50) {
-    throw new HttpError("Add between 1 and 50 menu items to your order.", 400);
+    throw new HttpError("Add between 1 and 50 products to your order.", 400);
   }
   const { data: rows, error } = await client().from("meals").select("*");
   throwOnError(error);
@@ -146,65 +146,16 @@ async function normalizeItems(rawItems: unknown): Promise<{ items: OrderItem[]; 
   const items: OrderItem[] = [];
 
   for (const raw of rawItems) {
-    if (!raw || typeof raw !== "object") throw new HttpError("Order contains an invalid item.", 400);
+    if (!raw || typeof raw !== "object") throw new HttpError("Order contains an invalid product.", 400);
     const item = raw as Record<string, unknown>;
     const quantity = Number(item.quantity);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
       throw new HttpError("Item quantities must be whole numbers between 1 and 99.", 400);
     }
     const notes = typeof item.notes === "string" ? item.notes.slice(0, 500) : "";
-    const isCombo = item.category === "Custom Combo";
-
-    if (isCombo) {
-      let selections: Record<string, { id: number; quantity: number }> = {};
-      try {
-        selections = JSON.parse(notes);
-      } catch {
-        throw new HttpError("A custom combo has invalid selections.", 400);
-      }
-      const canonicalSelections: Record<string, { id: number; name: string; price: number; quantity: number }> = {};
-      let comboPrice = 0;
-      for (const [category, selected] of Object.entries(selections)) {
-        const meal = meals.get(Number(selected.id));
-        const selectedQuantity = Number(selected.quantity);
-        if (
-          !meal ||
-          !meal.available ||
-          meal.category !== category ||
-          !Number.isInteger(selectedQuantity) ||
-          selectedQuantity < 1 ||
-          selectedQuantity > 99
-        ) {
-          throw new HttpError("A selected combo item is no longer available. Please review your cart.", 409);
-        }
-        comboPrice += meal.price * selectedQuantity;
-        canonicalSelections[category] = {
-          id: meal.id,
-          name: meal.name,
-          price: meal.price,
-          quantity: selectedQuantity,
-        };
-      }
-      if (Object.keys(canonicalSelections).length === 0) {
-        throw new HttpError("A custom combo must contain at least one menu item.", 400);
-      }
-      const mealName = Object.values(canonicalSelections)
-        .map((selected) => `${selected.name} (x${selected.quantity})`)
-        .join(" + ");
-      const combo: OrderItem = {
-        mealId: Number(item.mealId) || 0,
-        mealName: `Plate Combo: ${mealName}`,
-        mealPrice: comboPrice,
-        quantity,
-        notes: JSON.stringify(canonicalSelections),
-      };
-      items.push(combo);
-      continue;
-    }
-
     const meal = meals.get(Number(item.mealId));
     if (!meal || !meal.available || meal.stockStatus === "finished") {
-      throw new HttpError("A menu item is no longer available. Please review your cart.", 409);
+      throw new HttpError("A product is no longer available. Please review your bag.", 409);
     }
     items.push({
       mealId: meal.id,
@@ -422,7 +373,7 @@ export const db = {
 
     const settings = await this.getRestaurantSettings();
     if (!settings.isAcceptingOrders || !isWithinOpeningHours(settings.openingHours)) {
-      throw new HttpError("The restaurant is not accepting orders right now.", 409);
+      throw new HttpError("The bakery is not accepting orders right now.", 409);
     }
 
     const customerName = typeof input.customerName === "string" ? input.customerName.trim().slice(0, 120) : "";
@@ -459,8 +410,8 @@ export const db = {
 
     const { items, subtotal } = await normalizeItems(input.items);
     const paymentMethod = input.paymentMethod;
-    if (paymentMethod !== "paystack" && paymentMethod !== "bank_transfer") {
-      throw new HttpError("Select a supported checkout option.", 400);
+    if (paymentMethod !== "unpaid") {
+      throw new HttpError("Orders must be placed without online payment.", 400);
     }
 
     const { data, error } = await database.from("orders").insert({
@@ -471,7 +422,7 @@ export const db = {
       subtotal,
       delivery_fee: deliveryFee,
       total: subtotal + deliveryFee,
-      status: "pending_payment",
+      status: "pending_confirmation",
       payment_method: paymentMethod,
       delivery_address: deliveryAddress,
       delivery_lat: lat,
@@ -548,7 +499,7 @@ export const db = {
   async cancelOrder(id: string, reason: string | undefined, changedBy?: string) {
     const order = await this.getOrderById(id);
     if (!order) return null;
-    if (!["pending_payment", "payment_under_review", "payment_confirmed", "preparing"].includes(order.status)) {
+    if (!["pending_payment", "pending_confirmation", "payment_under_review", "payment_confirmed", "preparing"].includes(order.status)) {
       throw new HttpError("This order can no longer be cancelled.", 409);
     }
     const cancelled = await this.updateOrderStatus(id, "cancelled", changedBy);
@@ -692,8 +643,13 @@ export const db = {
     const now = new Date();
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(now);
     const revenueStatuses: OrderStatus[] = ["payment_confirmed", "preparing", "assigned_to_rider", "out_for_delivery", "delivered"];
-    const revenueOrders = orders.filter((order) => revenueStatuses.includes(order.status));
-    const todayOrders = revenueOrders.filter((order) =>
+    const revenueOrders = orders.filter(
+      (order) => order.paymentMethod !== "unpaid" && revenueStatuses.includes(order.status)
+    );
+    const todayOrders = orders.filter((order) =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date(order.createdAt)) === today
+    );
+    const todayRevenueOrders = revenueOrders.filter((order) =>
       new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date(order.createdAt)) === today
     );
     const daily: Record<string, number> = {};
@@ -713,7 +669,7 @@ export const db = {
     }
     return {
       todayOrders: todayOrders.length,
-      todayRevenue: todayOrders.reduce((sum, order) => sum + order.total, 0),
+      todayRevenue: todayRevenueOrders.reduce((sum, order) => sum + order.total, 0),
       totalRevenue: revenueOrders.reduce((sum, order) => sum + order.total, 0),
       statusCounts: orders.reduce((counts: Record<string, number>, order) => {
         counts[order.status] = (counts[order.status] || 0) + 1;

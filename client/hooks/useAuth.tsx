@@ -130,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (data.role !== "customer") {
       return {
         success: false,
-        error: "Staff accounts must be provisioned by a restaurant administrator.",
+        error: "Staff accounts must be provisioned by a bakery administrator.",
       };
     }
     try {

@@ -41,7 +41,7 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [cartItems, setCartItems] = useState<CartItem[]>(() => {
-    const saved = localStorage.getItem("zeplynk_cart_items");
+    const saved = localStorage.getItem("joaquin_bakery_cart_items");
     return saved ? JSON.parse(saved) : [];
   });
 
@@ -59,11 +59,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!response.ok) throw new Error("Unable to load restaurant delivery settings.");
         setSettings(await response.json());
       })
-      .catch((error) => console.error("Could not load restaurant settings:", error));
+      .catch((error) => console.error("Could not load bakery settings:", error));
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("zeplynk_cart_items", JSON.stringify(cartItems));
+    localStorage.setItem("joaquin_bakery_cart_items", JSON.stringify(cartItems));
   }, [cartItems]);
 
   useEffect(() => {
@@ -118,7 +118,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearCart = () => {
     setCartItems([]);
-    localStorage.removeItem("zeplynk_cart_items");
+    localStorage.removeItem("joaquin_bakery_cart_items");
   };
 
   const setAddressDetails = (details: AddressDetails) => {

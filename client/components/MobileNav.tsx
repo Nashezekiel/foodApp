@@ -1,10 +1,10 @@
 import { Link, useLocation } from "react-router-dom";
-import { Home, UtensilsCrossed, ShoppingCart, Search, User } from "lucide-react";
+import { Home, ShoppingBag, ShoppingCart, Search, User } from "lucide-react";
 import { useCart } from "../hooks/useCart";
 
 const NAV_ITEMS = [
   { path: "/", icon: Home, label: "Home" },
-  { path: "/menu", icon: UtensilsCrossed, label: "Menu" },
+  { path: "/menu", icon: ShoppingBag, label: "Shop" },
   { path: "/cart", icon: ShoppingCart, label: "Cart", showBadge: true },
   { path: "/track", icon: Search, label: "Track" },
   { path: "/my-orders", icon: User, label: "Account" },

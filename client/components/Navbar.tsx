@@ -9,7 +9,6 @@ import {
   Menu,
   X,
   Bike,
-  Tag,
   LogIn,
   UserPlus,
 } from "lucide-react";
@@ -64,11 +63,11 @@ export default function Navbar() {
           >
             {/* Logo */}
             <Link to="/" className="flex items-center gap-2 shrink-0 group">
-              <div className="w-8 h-8 rounded-xl bg-[#E85D1A] flex items-center justify-center text-white font-black text-sm shadow-sm group-hover:scale-105 transition-transform">
-                Z
+              <div className="w-8 h-8 rounded-xl bg-[#A34B35] flex items-center justify-center text-white font-black text-sm shadow-sm group-hover:scale-105 transition-transform">
+                J
               </div>
               <span className="text-base font-black tracking-tight text-[#111] hidden xs:block">
-                Zeplynk<span className="text-[#E85D1A]"> Eats</span>
+                Joaquin<span className="text-[#A34B35]"> Bakery</span>
               </span>
             </Link>
 
@@ -83,30 +82,19 @@ export default function Navbar() {
                   to={to}
                   className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold transition-all ${
                     isActive(to)
-                      ? "bg-[#E85D1A] text-white"
+                      ? "bg-[#A34B35] text-white"
                       : "text-[#555] hover:bg-black/5 hover:text-[#111]"
                   }`}
                 >
                   {label}
                 </Link>
               ))}
-              <Link
-                to="/pricing"
-                className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold transition-all ${
-                  isActive("/pricing")
-                    ? "bg-[#E85D1A] text-white"
-                    : "text-[#555] hover:bg-black/5 hover:text-[#111]"
-                }`}
-              >
-                <Tag className="w-3 h-3" />
-                Pricing
-              </Link>
               {user?.role === "customer" && (
                 <Link
                   to="/my-orders"
                   className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold transition-all ${
                     isActive("/my-orders")
-                      ? "bg-[#E85D1A] text-white"
+                      ? "bg-[#A34B35] text-white"
                       : "text-[#555] hover:bg-black/5 hover:text-[#111]"
                   }`}
                 >
@@ -141,7 +129,7 @@ export default function Navbar() {
                   <ShoppingCart className="w-4 h-4" />
                   <span className="hidden sm:inline">Cart</span>
                   {cartCount > 0 && (
-                    <span className="bg-[#E85D1A] text-white text-[10px] font-black rounded-full px-1.5 py-0.5 leading-none shadow-sm">
+                    <span className="bg-[#A34B35] text-white text-[10px] font-black rounded-full px-1.5 py-0.5 leading-none shadow-sm">
                       {cartCount}
                     </span>
                   )}
@@ -153,7 +141,7 @@ export default function Navbar() {
                 <div className="relative">
                   <button
                     onClick={() => setShowDropdown(!showDropdown)}
-                    className="flex items-center gap-1.5 h-9 px-4 rounded-full border-2 border-[#E85D1A]/30 text-[#E85D1A] hover:bg-[#E85D1A]/10 transition-all text-sm font-bold"
+                    className="flex items-center gap-1.5 h-9 px-4 rounded-full border-2 border-[#A34B35]/30 text-[#A34B35] hover:bg-[#A34B35]/10 transition-all text-sm font-bold"
                   >
                     <User className="w-4 h-4" />
                     <span className="max-w-[90px] truncate hidden sm:block">{user.name}</span>
@@ -180,7 +168,7 @@ export default function Navbar() {
                           </Link>
                         )}
                         <Link to="/menu" onClick={() => setShowDropdown(false)} className="flex items-center gap-2 px-4 py-2.5 text-[#555] hover:bg-[#FAF7EE] text-sm transition-colors font-medium">
-                          <ShoppingCart className="w-4 h-4" /> Order Meals
+                          <ShoppingCart className="w-4 h-4" /> Browse Bakes
                         </Link>
                         {user.role === "customer" && (
                           <Link to="/my-orders" onClick={() => setShowDropdown(false)} className="flex items-center gap-2 px-4 py-2.5 text-[#555] hover:bg-[#FAF7EE] text-sm transition-colors font-medium">
@@ -205,7 +193,7 @@ export default function Navbar() {
                     </button>
                   </Link>
                   <Link to="/signup">
-                    <button className="flex items-center gap-1.5 h-9 px-5 rounded-full bg-[#E85D1A] hover:bg-[#C44B10] text-white text-sm font-bold shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98]">
+                    <button className="flex items-center gap-1.5 h-9 px-5 rounded-full bg-[#A34B35] hover:bg-[#803927] text-white text-sm font-bold shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98]">
                       <UserPlus className="w-4 h-4" />
                       Sign Up
                     </button>
@@ -231,14 +219,7 @@ export default function Navbar() {
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold text-[#111] hover:bg-[#FAF7EE] transition-colors"
               >
-                Browse Menu
-              </Link>
-              <Link
-                to="/pricing"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold text-[#111] hover:bg-[#FAF7EE] transition-colors"
-              >
-                <Tag className="w-4 h-4" /> View Pricing
+                Browse Bakes
               </Link>
               <Link
                 to="/track"
@@ -282,7 +263,7 @@ export default function Navbar() {
                     </button>
                   </Link>
                   <Link to="/signup" onClick={() => setMobileOpen(false)}>
-                    <button className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#E85D1A] text-white font-bold text-sm hover:bg-[#C44B10] transition-colors">
+                    <button className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#A34B35] text-white font-bold text-sm hover:bg-[#803927] transition-colors">
                       <UserPlus className="w-4 h-4" /> Create Account
                     </button>
                   </Link>

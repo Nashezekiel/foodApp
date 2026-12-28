@@ -43,6 +43,7 @@ const settingsSchema = z.object({
 
 const orderStatuses: OrderStatus[] = [
   "pending_payment",
+  "pending_confirmation",
   "payment_under_review",
   "payment_confirmed",
   "preparing",
@@ -92,7 +93,7 @@ export function createServer() {
   app.post("/api/meals", authenticate, requireRole("admin"), async (req, res) => {
     const meal = mealSchema.parse(req.body);
     if (!meal.name || !meal.category || meal.price === undefined) {
-      throw new HttpError("Meal name, category, and price are required.", 400);
+      throw new HttpError("Product name, category, and price are required.", 400);
     }
     res.status(201).json(await db.addMeal({
       ...meal,

@@ -9,6 +9,7 @@ export default function AdminOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [riders, setRiders] = useState<Rider[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
   const [filterStatus, setFilterStatus] = useState<OrderStatus | "all">("all");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [showModal, setShowModal] = useState(false);
@@ -19,14 +20,18 @@ export default function AdminOrders() {
     setLoading(true);
     try {
       const ordersRes = await apiFetch("/api/orders");
+      if (!ordersRes.ok) throw new Error("Could not load bakery orders.");
       const ordersData = await ordersRes.json();
       setOrders(ordersData);
 
       const ridersRes = await apiFetch("/api/riders");
+      if (!ridersRes.ok) throw new Error("Could not load the rider list.");
       const ridersData = await ridersRes.json();
       setRiders(ridersData);
+      setErrorMessage("");
     } catch (err) {
       console.error("Error fetching orders data:", err);
+      setErrorMessage(err instanceof Error ? err.message : "Could not load orders. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -34,18 +39,20 @@ export default function AdminOrders() {
 
   useEffect(() => {
     fetchData();
+    const interval = window.setInterval(fetchData, 15000);
+    return () => window.clearInterval(interval);
   }, []);
 
   const handleConfirmPayment = async (orderId: string) => {
     setActionLoading(true);
     try {
       const res = await apiFetch(`/api/orders/${orderId}/confirm-payment`, { method: "POST" });
-      if (res.ok) {
-        await fetchData();
-        setShowModal(false);
-      }
+      if (!res.ok) throw new Error("Could not confirm this payment. Refresh and try again.");
+      await fetchData();
+      setShowModal(false);
     } catch (err) {
       console.error(err);
+      setErrorMessage(err instanceof Error ? err.message : "Could not confirm this payment.");
     } finally {
       setActionLoading(false);
     }
@@ -59,12 +66,12 @@ export default function AdminOrders() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
       });
-      if (res.ok) {
-        await fetchData();
-        setShowModal(false);
-      }
+      if (!res.ok) throw new Error("Could not update this order. Refresh and try again.");
+      await fetchData();
+      setShowModal(false);
     } catch (err) {
       console.error(err);
+      setErrorMessage(err instanceof Error ? err.message : "Could not update this order.");
     } finally {
       setActionLoading(false);
     }
@@ -79,13 +86,13 @@ export default function AdminOrders() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ riderId: selectedRiderId }),
       });
-      if (res.ok) {
-        await fetchData();
-        setSelectedRiderId("");
-        setShowModal(false);
-      }
+      if (!res.ok) throw new Error("Could not assign this rider. Refresh and try again.");
+      await fetchData();
+      setSelectedRiderId("");
+      setShowModal(false);
     } catch (err) {
       console.error(err);
+      setErrorMessage(err instanceof Error ? err.message : "Could not assign this rider.");
     } finally {
       setActionLoading(false);
     }
@@ -97,6 +104,7 @@ export default function AdminOrders() {
 
   const statusColors: Record<OrderStatus, { bg: string; text: string; icon: any }> = {
     pending_payment: { bg: "bg-gray-100", text: "text-gray-700", icon: Clock },
+    pending_confirmation: { bg: "bg-amber-100", text: "text-amber-700", icon: Clock },
     payment_under_review: { bg: "bg-yellow-100", text: "text-yellow-700", icon: Clock },
     payment_confirmed: { bg: "bg-blue-100", text: "text-blue-700", icon: Check },
     preparing: { bg: "bg-purple-100", text: "text-purple-700", icon: Clock },
@@ -106,7 +114,18 @@ export default function AdminOrders() {
     cancelled: { bg: "bg-red-100", text: "text-red-700", icon: X },
   };
 
-  const pendingCount = orders.filter((o) => o.status === "payment_under_review").length;
+  const statusLabels: Record<OrderStatus, string> = {
+    pending_payment: "Awaiting Payment",
+    pending_confirmation: "Needs Confirmation",
+    payment_under_review: "Payment Under Review",
+    payment_confirmed: "Payment Confirmed",
+    preparing: "Preparing",
+    assigned_to_rider: "Ready for Rider",
+    out_for_delivery: "Out for Delivery",
+    delivered: "Delivered",
+    cancelled: "Cancelled",
+  };
+  const pendingCount = orders.filter((o) => o.status === "pending_confirmation").length;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -116,14 +135,14 @@ export default function AdminOrders() {
           <div className="flex items-center justify-between gap-4">
             <Link to="/admin/dashboard" className="flex items-center gap-1 sm:gap-2">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-orange-500 flex items-center justify-center text-white font-bold text-sm sm:text-lg">
-                Z
+                J
               </div>
-              <h1 className="text-lg sm:text-2xl font-bold text-gray-900">Zeplynk Admin</h1>
+              <h1 className="text-lg sm:text-2xl font-bold text-gray-900">Joaquin Bakery Admin</h1>
             </Link>
             <div className="flex items-center gap-2">
               {pendingCount > 0 && (
                 <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-1.5 hidden xs:block">
-                  <p className="text-xs text-red-700 font-semibold">{pendingCount} pending verification</p>
+                  <p className="text-xs text-red-700 font-semibold">{pendingCount} orders need confirmation</p>
                 </div>
               )}
               <Button
@@ -145,17 +164,18 @@ export default function AdminOrders() {
         {/* Page Title */}
         <div className="mb-6 sm:mb-8 flex justify-between items-center flex-wrap gap-4">
           <div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">Orders Dashboard</h2>
-            <p className="text-sm text-gray-600 mt-1">Manage and track all restaurant orders</p>
+            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">Bakery Orders</h2>
+            <p className="text-sm text-gray-600 mt-1">Review new orders and keep each delivery moving.</p>
           </div>
         </div>
 
         {/* Status Filters */}
         <div className="mb-6 flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
           {[
-            { label: "All Logs", value: "all" as const },
-            { label: "Pending Verification", value: "payment_under_review" as const },
-            { label: "Confirmed", value: "payment_confirmed" as const },
+            { label: "All Orders", value: "all" as const },
+            { label: "Needs Confirmation", value: "pending_confirmation" as const },
+            { label: "Payment Review", value: "payment_under_review" as const },
+            { label: "Payment Confirmed", value: "payment_confirmed" as const },
             { label: "Preparing", value: "preparing" as const },
             { label: "Out for Delivery", value: "out_for_delivery" as const },
             { label: "Delivered", value: "delivered" as const },
@@ -173,6 +193,12 @@ export default function AdminOrders() {
             </button>
           ))}
         </div>
+
+        {errorMessage && (
+          <div role="alert" className="mb-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
+            {errorMessage}
+          </div>
+        )}
 
         {/* Orders Table */}
         {loading && orders.length === 0 ? (
@@ -193,7 +219,7 @@ export default function AdminOrders() {
                       Customer Details
                     </th>
                     <th className="px-6 py-3.5 text-left text-xs font-semibold text-gray-750 uppercase tracking-wider hidden md:table-cell">
-                      Meal Items
+                      Items
                     </th>
                     <th className="px-4 sm:px-6 py-3.5 text-left text-xs font-semibold text-gray-750 uppercase tracking-wider">
                       Total
@@ -251,7 +277,7 @@ export default function AdminOrders() {
                           <td className="px-4 sm:px-6 py-4">
                             <div className={`flex items-center gap-1.5 w-fit px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${statusColor.bg} ${statusColor.text}`}>
                               <StatusIcon className="w-3.5 h-3.5" />
-                              <span>{order.status.replace(/_/g, " ")}</span>
+                              <span>{statusLabels[order.status]}</span>
                             </div>
                           </td>
                           <td className="px-4 sm:px-6 py-4 text-right">
@@ -282,15 +308,15 @@ export default function AdminOrders() {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl flex flex-col">
             <div className="p-5 border-b border-gray-200 flex justify-between items-center">
-              <h3 className="text-base sm:text-lg font-bold text-gray-900">Manage Order Details</h3>
+              <h3 className="text-base sm:text-lg font-bold text-gray-900">Order Details</h3>
               <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600 text-xl">✕</button>
             </div>
             
             <div className="p-5 space-y-5 overflow-y-auto flex-1 text-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <p className="text-[10px] text-gray-500 uppercase font-semibold">Status Code</p>
-                  <p className="text-sm font-bold text-gray-900">{selectedOrder.orderCode || "Unassigned / Verification Pending"}</p>
+                  <p className="text-[10px] text-gray-500 uppercase font-semibold">Order Code</p>
+                  <p className="text-sm font-bold text-gray-900">{selectedOrder.orderCode || "Not available"}</p>
                 </div>
                 <div>
                   <p className="text-[10px] text-gray-500 uppercase font-semibold">Customer info</p>
@@ -298,7 +324,7 @@ export default function AdminOrders() {
                   <p className="text-xs text-gray-600">{selectedOrder.customerPhone}</p>
                 </div>
                 <div className="sm:col-span-2">
-                  <p className="text-[10px] text-gray-500 uppercase font-semibold">Address Details & Landmark</p>
+                  <p className="text-[10px] text-gray-500 uppercase font-semibold">Delivery Address</p>
                   <p className="text-gray-950 font-medium">{selectedOrder.deliveryAddress}</p>
                   {selectedOrder.landmark && (
                     <p className="text-xs text-gray-500 mt-0.5"><strong>Landmark:</strong> {selectedOrder.landmark}</p>
@@ -317,7 +343,7 @@ export default function AdminOrders() {
                     </div>
                   ))}
                   <div className="border-t border-gray-200 pt-2 flex justify-between font-bold text-xs sm:text-sm text-orange-600">
-                    <span>Total Amount</span>
+                    <span>Order Total</span>
                     <span>₦{selectedOrder.total.toLocaleString()}</span>
                   </div>
                 </div>
@@ -330,6 +356,22 @@ export default function AdminOrders() {
                   <div className="bg-gray-100 border border-gray-300 rounded p-2 text-center max-h-52 overflow-hidden">
                     <img src={selectedOrder.proofUrl} alt="Receipt Screenshot" className="max-h-48 mx-auto rounded object-contain max-w-full" />
                   </div>
+                </div>
+              )}
+
+              {selectedOrder.status === "pending_confirmation" && (
+                <div className="space-y-2 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                  <p className="text-sm font-bold text-amber-950">New order — ready for your review</p>
+                  <p className="text-xs text-amber-800">
+                    Confirm the items and delivery details, then accept to start preparation. Payment is arranged directly with the customer.
+                  </p>
+                  <Button
+                    onClick={() => handleStatusTransition(selectedOrder.id, "preparing")}
+                    disabled={actionLoading}
+                    className="w-full bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold"
+                  >
+                    {actionLoading ? "Updating order..." : "Accept & Start Preparation"}
+                  </Button>
                 </div>
               )}
 
@@ -362,7 +404,7 @@ export default function AdminOrders() {
                     disabled={actionLoading}
                     className="w-full bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold"
                   >
-                    Approve & Start Meal Preparation
+                    Start Bakery Preparation
                   </Button>
 
                   <label className="block text-xs font-bold text-blue-900 uppercase pt-2">

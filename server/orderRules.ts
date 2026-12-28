@@ -2,6 +2,7 @@ import { OrderStatus } from "../shared/api";
 
 const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   pending_payment: ["payment_under_review", "payment_confirmed", "cancelled"],
+  pending_confirmation: ["preparing", "cancelled"],
   payment_under_review: ["payment_confirmed", "cancelled"],
   payment_confirmed: ["preparing", "cancelled"],
   preparing: ["assigned_to_rider", "cancelled"],

@@ -19,9 +19,11 @@ export default function AdminDashboard() {
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [riders, setRiders] = useState<Rider[]>([]);
   const [loading, setLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState("");
 
   // Notification state
   const [notifications, setNotifications] = useState<AdminNotification[]>([]);
@@ -35,18 +37,23 @@ export default function AdminDashboard() {
     setLoading(true);
     try {
       const ordersRes = await apiFetch("/api/orders");
+      if (!ordersRes.ok) throw new Error("Could not load bakery orders.");
       const ordersData = await ordersRes.json();
       setOrders(ordersData);
 
       const analyticsRes = await apiFetch("/api/analytics");
+      if (!analyticsRes.ok) throw new Error("Could not load bakery reports.");
       const analyticsData = await analyticsRes.json();
       setAnalytics(analyticsData);
 
       const ridersRes = await apiFetch("/api/riders");
+      if (!ridersRes.ok) throw new Error("Could not load the rider list.");
       const ridersData = await ridersRes.json();
       setRiders(ridersData);
+      setDashboardError("");
     } catch (err) {
       console.error("Error fetching admin data:", err);
+      setDashboardError(err instanceof Error ? err.message : "Could not load dashboard information.");
     } finally {
       setLoading(false);
     }
@@ -80,16 +87,17 @@ export default function AdminDashboard() {
 
   const handleConfirmPayment = async (orderId: string) => {
     setVerifyingId(orderId);
+    setActionError("");
     try {
       const res = await apiFetch(`/api/orders/${orderId}/confirm-payment`, {
         method: "POST",
       });
-      if (res.ok) {
-        fetchData();
-        setShowModal(false);
-      }
+      if (!res.ok) throw new Error("Could not confirm this payment. Refresh and try again.");
+      await fetchData();
+      setShowModal(false);
     } catch (err) {
       console.error("Error confirming payment:", err);
+      setActionError(err instanceof Error ? err.message : "Could not confirm this payment.");
     } finally {
       setVerifyingId(null);
     }
@@ -97,18 +105,39 @@ export default function AdminDashboard() {
 
   const handleRejectPayment = async (orderId: string) => {
     setVerifyingId(orderId);
+    setActionError("");
     try {
       const res = await apiFetch(`/api/orders/${orderId}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "cancelled" }),
       });
-      if (res.ok) {
-        fetchData();
-        setShowModal(false);
-      }
+      if (!res.ok) throw new Error("Could not cancel this order. Refresh and try again.");
+      await fetchData();
+      setShowModal(false);
     } catch (err) {
       console.error("Error cancelling order:", err);
+      setActionError(err instanceof Error ? err.message : "Could not cancel this order.");
+    } finally {
+      setVerifyingId(null);
+    }
+  };
+
+  const handleAcceptOrder = async (orderId: string) => {
+    setVerifyingId(orderId);
+    setActionError("");
+    try {
+      const response = await apiFetch(`/api/orders/${orderId}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "preparing" }),
+      });
+      if (!response.ok) throw new Error("Could not accept this order. Refresh and try again.");
+      await fetchData();
+      setShowModal(false);
+    } catch (err) {
+      console.error("Error accepting order:", err);
+      setActionError(err instanceof Error ? err.message : "Could not accept this order.");
     } finally {
       setVerifyingId(null);
     }
@@ -129,7 +158,9 @@ export default function AdminDashboard() {
     }
   };
 
-  const pendingVerificationOrders = orders.filter((o) => o.status === "payment_under_review");
+  const ordersNeedingAction = orders.filter(
+    (order) => order.status === "pending_confirmation" || order.status === "payment_under_review"
+  );
   const recentOrders = [...orders]
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 4);
@@ -142,9 +173,9 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between gap-4">
             <Link to="/" className="flex items-center gap-1 sm:gap-2 min-w-0">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-orange-500 flex items-center justify-center text-white font-bold text-sm sm:text-lg flex-shrink-0">
-                Z
+                J
               </div>
-              <h1 className="text-sm sm:text-2xl font-bold text-gray-900 hidden xs:inline">Zeplynk Eats Admin</h1>
+              <h1 className="text-sm sm:text-2xl font-bold text-gray-900 hidden xs:inline">Joaquin Bakery Admin</h1>
             </Link>
             <div className="flex items-center gap-2 sm:gap-4">
               {/* Notification Bell */}
@@ -244,9 +275,14 @@ export default function AdminDashboard() {
         </div>
       ) : (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+          {dashboardError && (
+            <div role="alert" className="mb-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
+              {dashboardError}
+            </div>
+          )}
           <div className="mb-6 sm:mb-8">
             <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">Dashboard</h2>
-            <p className="text-xs sm:text-base text-gray-600 mt-1">Welcome back! Here's an overview of your restaurant.</p>
+            <p className="text-xs sm:text-base text-gray-600 mt-1">Welcome back! Here's an overview of your bakery.</p>
           </div>
 
           {/* Key Metrics */}
@@ -262,11 +298,11 @@ export default function AdminDashboard() {
 
             <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6 shadow-sm">
               <div className="flex items-center justify-between mb-3 sm:mb-4">
-                <h3 className="text-xs sm:text-base text-gray-600 font-semibold">Today's Revenue</h3>
+                <h3 className="text-xs sm:text-base text-gray-600 font-semibold">Today's Recorded Sales</h3>
                 <BarChart3 className="w-6 h-6 sm:w-8 sm:h-8 text-green-500" />
               </div>
               <p className="text-3xl sm:text-4xl font-bold text-gray-900">₦{(analytics?.todayRevenue ?? 0).toLocaleString()}</p>
-              <p className="text-xs text-gray-500 mt-1">Gross sales today</p>
+              <p className="text-xs text-gray-500 mt-1">Only orders marked as payment-confirmed</p>
             </div>
 
             <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6 shadow-sm">
@@ -282,11 +318,11 @@ export default function AdminDashboard() {
 
             <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6 shadow-sm">
               <div className="flex items-center justify-between mb-3 sm:mb-4">
-                <h3 className="text-xs sm:text-base text-gray-600 font-semibold">Cumulative Sales</h3>
+                <h3 className="text-xs sm:text-base text-gray-600 font-semibold">Recorded Sales</h3>
                 <Star className="w-6 h-6 sm:w-8 sm:h-8 text-purple-500" />
               </div>
               <p className="text-3xl sm:text-4xl font-bold text-gray-900">₦{(analytics?.totalRevenue ?? 0).toLocaleString()}</p>
-              <p className="text-xs text-gray-500 mt-1">All-time restaurant sales</p>
+              <p className="text-xs text-gray-500 mt-1">Payment-confirmed orders only</p>
             </div>
           </div>
 
@@ -318,10 +354,13 @@ export default function AdminDashboard() {
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded capitalize ${
                           order.status === "delivered" ? "bg-green-100 text-green-700" :
                           order.status === "cancelled" ? "bg-red-100 text-red-700" :
-                          order.status === "payment_under_review" ? "bg-yellow-100 text-yellow-700 animate-pulse" :
+                          order.status === "pending_confirmation" || order.status === "payment_under_review"
+                            ? "bg-yellow-100 text-yellow-700 animate-pulse" :
                           "bg-blue-100 text-blue-700"
                         }`}>
-                          {order.status.replace(/_/g, " ")}
+                          {order.status === "pending_confirmation"
+                            ? "Needs confirmation"
+                            : order.status.replace(/_/g, " ")}
                         </span>
                         <Button
                           variant="ghost"
@@ -379,7 +418,7 @@ export default function AdminDashboard() {
                   <Link to="/admin/settings">
                     <Button variant="outline" className="w-full justify-start gap-2 h-11 text-sm border-gray-200">
                       <RefreshCw className="w-4 h-4 text-gray-500" />
-                      Restaurant Settings
+                      Bakery Settings
                     </Button>
                   </Link>
                 </div>
@@ -417,30 +456,35 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          {/* Payment Verification Queue */}
+          {/* Orders needing staff action */}
           <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100">
-              <h3 className="text-base sm:text-lg font-bold text-gray-900">Manual Payment Verification Inbox</h3>
-              {pendingVerificationOrders.length > 0 && (
+              <h3 className="text-base sm:text-lg font-bold text-gray-900">Orders Needing Confirmation</h3>
+              {ordersNeedingAction.length > 0 && (
                 <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">
-                  {pendingVerificationOrders.length} pending
+                  {ordersNeedingAction.length} to review
                 </span>
               )}
             </div>
-            {pendingVerificationOrders.length === 0 ? (
-              <p className="text-xs text-gray-500 text-center py-6">No bank transfer proofs awaiting review.</p>
+            {ordersNeedingAction.length === 0 ? (
+              <p className="text-xs text-gray-500 text-center py-6">No orders need confirmation right now.</p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {pendingVerificationOrders.map((order) => (
+                {ordersNeedingAction.map((order) => (
                   <div key={order.id} className="border border-gray-200 rounded-lg p-4 space-y-3 bg-gray-50 hover:bg-gray-100/50 transition-colors">
                     <div className="flex justify-between items-start">
                       <div>
-                        <p className="font-bold text-xs sm:text-sm text-gray-900">Order #{order.id.slice(0, 8)}</p>
+                        <p className="font-bold text-xs sm:text-sm text-gray-900">{order.orderCode || `Order #${order.id.slice(0, 8)}`}</p>
                         <p className="text-[10px] text-gray-500">{order.customerName} • {order.customerPhone}</p>
                       </div>
                       <p className="font-bold text-orange-600 text-sm">₦{order.total.toLocaleString()}</p>
                     </div>
-                    {order.proofUrl && (
+                    {order.status === "pending_confirmation" && (
+                      <p className="text-xs text-gray-600">
+                        New order. Review the details, then accept to begin preparation. Payment is arranged directly with the customer.
+                      </p>
+                    )}
+                    {order.status === "payment_under_review" && order.proofUrl && (
                       <div className="aspect-video w-full rounded border border-gray-300 bg-gray-200 overflow-hidden relative group">
                         <img
                           src={order.proofUrl}
@@ -462,30 +506,58 @@ export default function AdminDashboard() {
                         </div>
                       </div>
                     )}
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        onClick={() => handleConfirmPayment(order.id)}
-                        disabled={verifyingId !== null}
-                        className="flex-1 bg-green-600 hover:bg-green-700 text-white text-xs"
-                      >
-                        {verifyingId === order.id ? "Confirming..." : "Approve & Generate Code"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleRejectPayment(order.id)}
-                        disabled={verifyingId !== null}
-                        className="border-red-200 text-red-600 hover:bg-red-50 text-xs"
-                      >
-                        Reject
-                      </Button>
-                    </div>
+                    {order.status === "pending_confirmation" ? (
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => handleAcceptOrder(order.id)}
+                          disabled={verifyingId !== null}
+                          className="flex-1 bg-orange-600 hover:bg-orange-700 text-white text-xs"
+                        >
+                          {verifyingId === order.id ? "Updating..." : "Accept & Start Preparation"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleRejectPayment(order.id)}
+                          disabled={verifyingId !== null}
+                          className="border-red-200 text-red-600 hover:bg-red-50 text-xs"
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => handleConfirmPayment(order.id)}
+                          disabled={verifyingId !== null}
+                          className="flex-1 bg-green-600 hover:bg-green-700 text-white text-xs"
+                        >
+                          {verifyingId === order.id ? "Confirming..." : "Confirm Payment"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleRejectPayment(order.id)}
+                          disabled={verifyingId !== null}
+                          className="border-red-200 text-red-600 hover:bg-red-50 text-xs"
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
             )}
           </div>
+
+          {actionError && (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
+              {actionError}
+            </p>
+          )}
         </div>
       )}
 
@@ -504,6 +576,11 @@ export default function AdminDashboard() {
             </div>
             
             <div className="p-5 space-y-4 overflow-y-auto flex-1">
+              {actionError && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
+                  {actionError}
+                </p>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <p className="text-[10px] text-gray-500 uppercase font-semibold">Tracking Code</p>
@@ -557,6 +634,15 @@ export default function AdminDashboard() {
               )}
 
               {/* Action Buttons inside Modal */}
+              {selectedOrder.status === "pending_confirmation" && (
+                <Button
+                  onClick={() => handleAcceptOrder(selectedOrder.id)}
+                  disabled={verifyingId !== null}
+                  className="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm py-3"
+                >
+                  {verifyingId === selectedOrder.id ? "Updating..." : "Accept & Start Preparation"}
+                </Button>
+              )}
               {selectedOrder.status === "payment_under_review" && (
                 <div className="flex gap-3 pt-3 border-t border-gray-200 flex-shrink-0">
                   <Button

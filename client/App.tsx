@@ -11,7 +11,7 @@ import Index from "./pages/Index";
 import Menu from "./pages/Menu";
 import Cart from "./pages/Cart";
 import CheckoutAddress from "./pages/CheckoutAddress";
-import CheckoutPayment from "./pages/CheckoutPayment";
+import CheckoutReview from "./pages/CheckoutReview";
 import OrderConfirmation from "./pages/OrderConfirmation";
 import OrderTracking from "./pages/OrderTracking";
 import TrackOrder from "./pages/TrackOrder";
@@ -62,7 +62,8 @@ const App = () => {
                 <Route path="/menu" element={<Menu />} />
                 <Route path="/cart" element={<Cart />} />
                 <Route path="/checkout/address" element={<CheckoutAddress />} />
-                <Route path="/checkout/payment" element={<CheckoutPayment />} />
+                <Route path="/checkout/review" element={<CheckoutReview />} />
+                <Route path="/checkout/payment" element={<CheckoutReview />} />
                 <Route path="/order-confirmation/:orderId" element={<OrderConfirmation />} />
                 <Route path="/track" element={<TrackOrder />} />
                 <Route path="/track/:orderIdOrCode" element={<OrderTracking />} />

@@ -55,10 +55,10 @@ export default function Login() {
         <div className="text-center mb-8">
           <Link to="/" className="inline-flex items-center gap-2.5 group">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-orange-200 group-hover:shadow-orange-300 transition-shadow">
-              Z
+              J
             </div>
             <span className="text-2xl font-black text-gray-900 tracking-tight">
-              Zeplynk<span className="text-orange-500"> Eats</span>
+              Joaquin<span className="text-brand-orange"> Bakery</span>
             </span>
           </Link>
           <p className="text-gray-500 text-sm mt-3">
@@ -136,7 +136,7 @@ export default function Login() {
             </button>
 
             <p className="text-center text-sm text-gray-500 pt-1">
-              New to Zeplynk Eats?{" "}
+              New to Joaquin Bakery?{" "}
               <Link to="/signup" className="text-orange-500 font-bold hover:underline">
                 Create a customer account <ChevronRight className="inline w-3.5 h-3.5" />
               </Link>

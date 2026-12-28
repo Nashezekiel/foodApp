@@ -2,13 +2,15 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Package, MapPin, Clock, ArrowRight, RefreshCw, ShoppingBag, Eye, RotateCcw, Loader2 } from "lucide-react";
-import { Order, OrderStatus } from "@shared/api";
+import { Meal, Order, OrderStatus } from "@shared/api";
+import { toast } from "sonner";
 import { useCart } from "../hooks/useCart";
 import { useAuth } from "../hooks/useAuth";
 import { apiFetch } from "../lib/api";
 
 const STATUS_META: Record<OrderStatus, { label: string; badgeClass: string; icon: string }> = {
   pending_payment: { label: "Awaiting Payment", badgeClass: "bg-gray-100 text-gray-700", icon: "⏳" },
+  pending_confirmation: { label: "Awaiting Bakery Confirmation", badgeClass: "bg-amber-100 text-amber-700", icon: "⏳" },
   payment_under_review: { label: "Pending Approval", badgeClass: "bg-amber-100 text-amber-700", icon: "🔍" },
   payment_confirmed: { label: "Payment Confirmed", badgeClass: "bg-blue-100 text-blue-700", icon: "✅" },
   preparing: { label: "Preparing", badgeClass: "bg-purple-100 text-purple-700", icon: "👨‍🍳" },
@@ -25,6 +27,7 @@ export default function MyOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reorderMessage, setReorderMessage] = useState("");
 
   useEffect(() => {
     if (user?.role === "customer") fetchOrders();
@@ -43,6 +46,41 @@ export default function MyOrders() {
       setError("Failed to load orders. Please check your connection.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleReorder = async (order: Order) => {
+    setReorderMessage("");
+    try {
+      const response = await apiFetch("/api/meals");
+      if (!response.ok) throw new Error("Could not verify current bakery products.");
+      const data: unknown = await response.json();
+      if (!Array.isArray(data)) throw new Error("The current product catalog was invalid.");
+      const products = data as Meal[];
+      const matchedItems = order.items.flatMap((item) => {
+        const product = products.find(
+          (candidate) =>
+            candidate.id === item.mealId &&
+            candidate.name === item.mealName &&
+            candidate.available &&
+            candidate.stockStatus !== "finished"
+        );
+        return product ? [{ product, quantity: item.quantity, notes: item.notes }] : [];
+      });
+
+      if (matchedItems.length === 0) {
+        setReorderMessage("These items are no longer in the bakery catalog, so this order can't be repeated.");
+        return;
+      }
+
+      matchedItems.forEach(({ product, quantity, notes }) => addToCart(product, quantity, notes));
+      if (matchedItems.length < order.items.length) {
+        toast.warning("Some items are no longer available and were skipped.");
+      }
+      navigate("/cart");
+    } catch (reorderError) {
+      console.error("Could not verify products for reorder:", reorderError);
+      setReorderMessage("We couldn't verify the current catalog. Please try again.");
     }
   };
 
@@ -117,6 +155,12 @@ export default function MyOrders() {
             Refresh
           </Button>
         </div>
+
+        {reorderMessage && (
+          <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            {reorderMessage}
+          </p>
+        )}
 
         {loading ? (
           <div className="space-y-4">
@@ -231,28 +275,7 @@ export default function MyOrders() {
                       {order.status === "delivered" && (
                         <Button
                           size="sm"
-                          onClick={() => {
-                            order.items.forEach((item) => {
-                              addToCart(
-                                {
-                                  id: item.mealId,
-                                  name: item.mealName,
-                                  price: item.mealPrice,
-                                  category: "Custom Combo",
-                                  image: "",
-                                  rating: 0,
-                                  reviews: 0,
-                                  spicyLevel: 0,
-                                  available: true,
-                                  description: "",
-                                  stockStatus: "in_stock",
-                                },
-                                item.quantity,
-                                item.notes
-                              );
-                            });
-                            navigate("/cart");
-                          }}
+                          onClick={() => void handleReorder(order)}
                           className="flex-1 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold flex items-center justify-center gap-1.5"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />

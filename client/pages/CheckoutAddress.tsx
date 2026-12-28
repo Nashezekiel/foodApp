@@ -148,7 +148,7 @@ export default function CheckoutAddress() {
       longitude,
     });
 
-    navigate("/checkout/payment");
+    navigate("/checkout/review");
   };
 
   const isFormValid = address.trim() !== "" && phone.trim() !== "" && customerName.trim() !== "";
@@ -173,7 +173,7 @@ export default function CheckoutAddress() {
         <div className="mb-6 sm:mb-8">
           <div className="flex items-center justify-between mb-2">
             <span className="font-semibold text-sm text-orange-600 uppercase tracking-wider">Step 2 of 3</span>
-            <span className="text-xs sm:text-sm text-gray-500 font-medium">Payment is next</span>
+            <span className="text-xs sm:text-sm text-gray-500 font-medium">Order review is next</span>
           </div>
           <div className="w-full bg-gray-200 rounded-full h-1.5 sm:h-2">
             <div className="bg-orange-500 h-1.5 sm:h-2 rounded-full w-2/3" />
@@ -193,12 +193,12 @@ export default function CheckoutAddress() {
           )}
           {!orderingOpen && (
             <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">
-              The restaurant is temporarily not accepting new orders.
+              The bakery is temporarily not accepting new orders.
             </div>
           )}
           {deliveryError && (
             <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
-              {deliveryError} Choose another delivery location or contact the restaurant.
+              {deliveryError} Choose another delivery location or contact the bakery.
             </div>
           )}
 
@@ -319,7 +319,7 @@ export default function CheckoutAddress() {
                 disabled={!isFormValid || !orderingOpen || Boolean(deliveryError)}
                 className="flex-1 bg-orange-500 hover:bg-orange-600 text-white font-bold py-5 text-xs sm:text-sm"
               >
-                Continue to Payment
+                Review Order
               </Button>
             </div>
           </form>

@@ -45,10 +45,18 @@ const statusSteps: { status: OrderStatus; label: string; desc: string }[] = [
   { status: "pending_payment", label: "Awaiting Payment", desc: "Please complete transfer/checkout" },
   { status: "payment_under_review", label: "Payment Under Review", desc: "Admin verifying payment proof" },
   { status: "payment_confirmed", label: "Payment Confirmed", desc: "Payment received successfully" },
-  { status: "preparing", label: "Preparing", desc: "Kitchen is preparing your meal" },
+  { status: "preparing", label: "Preparing", desc: "The bakery is preparing your order" },
   { status: "assigned_to_rider", label: "Assigned Rider", desc: "Rider assigned and collecting package" },
   { status: "out_for_delivery", label: "Out for Delivery", desc: "Rider is heading to your location!" },
-  { status: "delivered", label: "Delivered", desc: "Meal delivered! Enjoy your food" },
+  { status: "delivered", label: "Delivered", desc: "Your order has arrived. Enjoy!" },
+];
+
+const unpaidStatusSteps: { status: OrderStatus; label: string; desc: string }[] = [
+  { status: "pending_confirmation", label: "Order Received", desc: "The bakery is reviewing your order" },
+  { status: "preparing", label: "Preparing", desc: "The bakery is preparing your order" },
+  { status: "assigned_to_rider", label: "Assigned Rider", desc: "Rider assigned and collecting package" },
+  { status: "out_for_delivery", label: "Out for Delivery", desc: "Rider is heading to your location!" },
+  { status: "delivered", label: "Delivered", desc: "Your order has arrived. Enjoy!" },
 ];
 
 export default function OrderTracking() {
@@ -75,11 +83,11 @@ export default function OrderTracking() {
   useEffect(() => {
     apiFetch("/api/restaurant-settings")
       .then(async (response) => {
-        if (!response.ok) throw new Error("Could not load restaurant map location.");
+        if (!response.ok) throw new Error("Could not load bakery map location.");
         const settings: RestaurantSettings = await response.json();
         setRestaurantLocation({ lat: settings.restaurantLat, lng: settings.restaurantLng });
       })
-      .catch((settingsError) => console.error("Could not load restaurant map location:", settingsError));
+      .catch((settingsError) => console.error("Could not load bakery map location:", settingsError));
   }, []);
 
   // Refresh tracking while this page is open; public tracking uses the secret order code.
@@ -138,7 +146,7 @@ export default function OrderTracking() {
 
       restaurantMarkerRef.current = L.marker([restaurantLocation.lat, restaurantLocation.lng], { icon: restaurantIcon })
         .addTo(map)
-        .bindPopup("<b>Zeplynk Eats Kitchen</b><br/>Preps and packaging");
+        .bindPopup("<b>Joaquin Bakery</b><br/>Preparing and packaging");
     } else if (restaurantMarkerRef.current) {
       restaurantMarkerRef.current.setLatLng([restaurantLocation.lat, restaurantLocation.lng]);
     }
@@ -206,9 +214,10 @@ export default function OrderTracking() {
       return `${distKm.toFixed(1)} km away • ~${minutesRemaining} mins left`;
     }
 
-    if (order.status === "preparing") return "Preparing meal • ~15 mins";
+    if (order.status === "preparing") return "Preparing your order • ~15 mins";
     if (order.status === "payment_under_review") return "Awaiting admin approval";
     if (order.status === "pending_payment") return "Awaiting payment confirmation";
+    if (order.status === "pending_confirmation") return "Waiting for the bakery to confirm your order";
     if (order.status === "assigned_to_rider") return "Rider packaging order • ~5 mins";
 
     return "Awaiting progress updates";
@@ -216,7 +225,8 @@ export default function OrderTracking() {
 
   const getActiveStepIndex = () => {
     if (!order) return -1;
-    return statusSteps.findIndex((step) => step.status === order.status);
+    const steps = order.paymentMethod === "unpaid" ? unpaidStatusSteps : statusSteps;
+    return steps.findIndex((step) => step.status === order.status);
   };
 
   if (loading) {
@@ -244,12 +254,18 @@ export default function OrderTracking() {
 
   const activeStepIdx = getActiveStepIndex();
   const etaInfo = getEtaInfo();
-  const isPendingApproval = order.status === "pending_payment" || order.status === "payment_under_review";
+  const isAwaitingBakeryConfirmation = order.status === "pending_confirmation";
+  const isPendingApproval = isAwaitingBakeryConfirmation || order.status === "pending_payment" || order.status === "payment_under_review";
   const statusMeta: Record<OrderStatus, { label: string; description: string; badgeClass: string }> = {
     pending_payment: {
       label: "Awaiting Payment",
       description: "Your order is waiting for payment completion.",
       badgeClass: "bg-gray-100 text-gray-700",
+    },
+    pending_confirmation: {
+      label: "Awaiting Bakery Confirmation",
+      description: "A bakery team member will review and confirm your order.",
+      badgeClass: "bg-amber-100 text-amber-700",
     },
     payment_under_review: {
       label: "Pending Approval",
@@ -263,7 +279,7 @@ export default function OrderTracking() {
     },
     preparing: {
       label: "Meal in Progress",
-      description: "The kitchen has started preparing your meal.",
+      description: "The bakery has started preparing your order.",
       badgeClass: "bg-purple-100 text-purple-700",
     },
     assigned_to_rider: {
@@ -273,12 +289,12 @@ export default function OrderTracking() {
     },
     out_for_delivery: {
       label: "Out for Delivery",
-      description: "Your meal is on the way to your address.",
+      description: "Your order is on the way to your address.",
       badgeClass: "bg-orange-100 text-orange-700",
     },
     delivered: {
       label: "Delivered",
-      description: "Your meal has been delivered successfully.",
+      description: "Your order has been delivered successfully.",
       badgeClass: "bg-green-100 text-green-700",
     },
     cancelled: {
@@ -347,15 +363,21 @@ export default function OrderTracking() {
             </div>
 
             <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
-              <p className="text-sm font-black text-gray-900">Current meal status</p>
+              <p className="text-sm font-black text-gray-900">Current order status</p>
               <p className="mt-1 text-sm text-gray-600">{currentStatus.description}</p>
             </div>
 
             {isPendingApproval && (
               <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                <p className="font-black">Your meal is waiting for admin approval.</p>
+                <p className="font-black">
+                  {isAwaitingBakeryConfirmation
+                    ? "Your order is waiting for bakery confirmation."
+                    : "Your order is waiting for admin approval."}
+                </p>
                 <p className="mt-1 text-amber-700">
-                  We will update this page as soon as your transfer is verified and the kitchen begins preparing your meal.
+                  {isAwaitingBakeryConfirmation
+                    ? "The bakery will contact you to confirm the order and arrange payment directly."
+                    : "We will update this page as soon as your transfer is verified and the bakery begins preparing your order."}
                 </p>
                 <Button
                   onClick={() => setShowCancelConfirm(true)}
@@ -388,7 +410,7 @@ export default function OrderTracking() {
 
             {/* Stepper */}
             <div className="relative pl-6 sm:pl-8 space-y-6 sm:space-y-8 before:absolute before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-gray-200">
-              {statusSteps.map((step, idx) => {
+              {(order.paymentMethod === "unpaid" ? unpaidStatusSteps : statusSteps).map((step, idx) => {
                 const isCompleted = idx < activeStepIdx;
                 const isActive = idx === activeStepIdx;
                 const isCancelled = order.status === "cancelled";

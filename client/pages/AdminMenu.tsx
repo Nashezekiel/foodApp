@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Plus, Edit, Trash2, Save, X, RefreshCw, Loader2, AlertTriangle, CheckCircle, XCircle } from "lucide-react";
 import { Meal, StockStatus } from "@shared/api";
 import { apiFetch } from "../lib/api";
+import { BAKERY_CATEGORIES } from "../lib/bakeryCatalog";
 
 export default function AdminMenu() {
   const [meals, setMeals] = useState<Meal[]>([]);
@@ -11,10 +12,11 @@ export default function AdminMenu() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
   
   const [formData, setFormData] = useState<Omit<Meal, "id" | "rating" | "reviews">>({
     name: "",
-    category: "Rice",
+    category: "Breads",
     price: 0,
     description: "",
     available: true,
@@ -22,16 +24,21 @@ export default function AdminMenu() {
     image: "",
   });
 
-  const categories = ["Rice", "Soups", "Proteins", "Swallow", "Drinks"];
+  const categories = BAKERY_CATEGORIES.map(({ name }) => name);
 
   const fetchMeals = async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const res = await apiFetch("/api/meals");
+      if (!res.ok) throw new Error("Could not load bakery products.");
       const data = await res.json();
-      setMeals(data);
+      if (!Array.isArray(data)) throw new Error("The product catalog response was invalid.");
+      setMeals(data as Meal[]);
     } catch (err) {
-      console.error("Error fetching meals:", err);
+      console.error("Error fetching bakery products:", err);
+      setLoadError("Could not load products. Check your Supabase setup and try syncing again.");
+      setMeals([]);
     } finally {
       setLoading(false);
     }
@@ -99,7 +106,7 @@ export default function AdminMenu() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm("Are you sure you want to delete this meal item from the menu?")) return;
+    if (!confirm("Are you sure you want to delete this product from the catalog?")) return;
     try {
       const res = await apiFetch(`/api/meals/${id}`, {
         method: "DELETE",
@@ -139,7 +146,7 @@ export default function AdminMenu() {
     setIsAdding(false);
     setFormData({
       name: "",
-      category: "Rice",
+      category: "Breads",
       price: 0,
       description: "",
       available: true,
@@ -156,9 +163,9 @@ export default function AdminMenu() {
           <div className="flex items-center justify-between gap-4">
             <Link to="/admin/dashboard" className="flex items-center gap-1 sm:gap-2">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-orange-500 flex items-center justify-center text-white font-bold text-sm sm:text-lg">
-                Z
+                J
               </div>
-              <h1 className="text-lg sm:text-2xl font-bold text-gray-900">Zeplynk Admin</h1>
+              <h1 className="text-lg sm:text-2xl font-bold text-gray-900">Joaquin Bakery Admin</h1>
             </Link>
             <div className="flex items-center gap-2">
               <Button
@@ -169,7 +176,7 @@ export default function AdminMenu() {
                 className="text-xs sm:text-sm flex items-center gap-1"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-                Sync Menu
+                Sync Products
               </Button>
               <Link to="/admin/dashboard">
                 <Button variant="outline" size="sm" className="text-xs sm:text-sm">
@@ -184,11 +191,17 @@ export default function AdminMenu() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {/* Page Title */}
         <div className="mb-6 sm:mb-8">
-          <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">Menu Management</h2>
-          <p className="text-sm text-gray-600 mt-1">Configure options, descriptions, pricing, and availability</p>
+          <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">Product Management</h2>
+          <p className="text-sm text-gray-600 mt-1">Manage bakery products, descriptions, prices, and availability.</p>
         </div>
 
-        {/* Add New Meal Button */}
+        {loadError && (
+          <p role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {loadError}
+          </p>
+        )}
+
+        {/* Add Product Button */}
         {!isAdding && !editingId && (
           <div className="mb-6">
             <Button
@@ -196,7 +209,7 @@ export default function AdminMenu() {
               className="bg-orange-500 hover:bg-orange-600 text-white text-sm sm:text-base py-4 sm:py-6 flex items-center gap-2"
             >
               <Plus className="w-5 h-5" />
-              Add New Meal
+              Add Product
             </Button>
           </div>
         )}
@@ -205,19 +218,19 @@ export default function AdminMenu() {
         {(isAdding || editingId) && (
           <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 mb-6 shadow-sm">
             <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-4">
-              {editingId ? "Edit Meal" : "Add New Meal"}
+              {editingId ? "Edit Product" : "Add Product"}
             </h3>
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs sm:text-sm font-semibold text-gray-900 mb-2">
-                    Meal Name
+                    Product Name
                   </label>
                   <input
                     type="text"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="e.g., Jollof Rice & Chicken"
+                    placeholder="e.g., Butter Croissant"
                     className="w-full px-3.5 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
                   />
                 </div>
@@ -239,7 +252,7 @@ export default function AdminMenu() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs sm:text-sm font-semibold text-gray-900 mb-2">
                     Price (₦)
@@ -249,19 +262,6 @@ export default function AdminMenu() {
                     value={formData.price || ""}
                     onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
                     placeholder="2500"
-                    className="w-full px-3.5 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs sm:text-sm font-semibold text-gray-900 mb-2">
-                    Spicy Level (0-4)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="4"
-                    value={formData.spicyLevel}
-                    onChange={(e) => setFormData({ ...formData, spicyLevel: parseInt(e.target.value) || 0 })}
                     className="w-full px-3.5 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
                   />
                 </div>
@@ -288,7 +288,7 @@ export default function AdminMenu() {
                   type="text"
                   value={formData.image}
                   onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                  placeholder="https://example.com/meal-photo.jpg"
+                  placeholder="https://example.com/product-photo.jpg"
                   className="w-full px-3.5 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
@@ -300,7 +300,7 @@ export default function AdminMenu() {
                 <textarea
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Describe ingredients, swallow pairings, options..."
+                  placeholder="Describe the product, size, flavour, or box contents..."
                   rows={3}
                   className="w-full px-3.5 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"
                 />
@@ -313,7 +313,7 @@ export default function AdminMenu() {
                   className="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold text-xs py-2.5 flex items-center justify-center gap-1"
                 >
                   {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  Save Meal
+                  Save Product
                 </Button>
                 <Button
                   onClick={handleCancel}
@@ -328,17 +328,20 @@ export default function AdminMenu() {
           </div>
         )}
 
-        {/* Meals List */}
+        {/* Product List */}
         {loading && meals.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20">
             <Loader2 className="w-10 h-10 text-orange-500 animate-spin mb-4" />
-            <p className="text-gray-500 text-sm font-semibold font-medium">Syncing menu lists...</p>
+            <p className="text-gray-500 text-sm font-semibold">Syncing product catalog...</p>
           </div>
         ) : (
           <div className="space-y-4">
             {meals.length === 0 ? (
               <div className="bg-white rounded-lg border border-gray-200 p-6 text-center">
-                <p className="text-gray-650 text-sm">No meals registered. Create your first menu option!</p>
+                <p className="text-gray-700 text-sm font-semibold">No products are configured yet.</p>
+                <p className="text-gray-500 text-xs mt-2">
+                  Run supabase-app-schema.sql for a new database, or supabase-bakery-catalog-migration.sql to update an existing catalog.
+                </p>
               </div>
             ) : (
               meals.map((meal) => (
@@ -404,15 +407,6 @@ export default function AdminMenu() {
                         </div>
                         <div className="flex items-center gap-4 mt-2">
                            <p className="text-base sm:text-lg font-bold text-orange-600">₦{meal.price.toLocaleString()}</p>
-                           {meal.spicyLevel > 0 && (
-                             <div className="flex gap-0.5">
-                               {Array(meal.spicyLevel)
-                                 .fill(0)
-                                 .map((_, i) => (
-                                   <span key={i} className="text-xs">🌶️</span>
-                                 ))}
-                             </div>
-                           )}
                         </div>
                       </div>
                     </div>

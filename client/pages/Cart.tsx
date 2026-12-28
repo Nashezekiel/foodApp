@@ -57,6 +57,11 @@ export default function Cart() {
       description: "Your order is waiting for payment completion.",
       badgeClass: "bg-gray-100 text-gray-700",
     },
+    pending_confirmation: {
+      label: "Awaiting Bakery Confirmation",
+      description: "The bakery will contact you to confirm your order.",
+      badgeClass: "bg-amber-100 text-amber-700",
+    },
     payment_under_review: {
       label: "Pending Approval",
       description: "Your transfer proof is under review by the admin.",
@@ -68,8 +73,8 @@ export default function Cart() {
       badgeClass: "bg-blue-100 text-blue-700",
     },
     preparing: {
-      label: "Meal in Progress",
-      description: "The kitchen has started preparing your meal.",
+      label: "Order in Progress",
+      description: "The bakery has started preparing your order.",
       badgeClass: "bg-purple-100 text-purple-700",
     },
     assigned_to_rider: {
@@ -79,12 +84,12 @@ export default function Cart() {
     },
     out_for_delivery: {
       label: "Out for Delivery",
-      description: "Your meal is on the way to your address.",
+      description: "Your order is on the way to your address.",
       badgeClass: "bg-orange-100 text-orange-700",
     },
     delivered: {
       label: "Delivered",
-      description: "Your meal has been delivered successfully.",
+      description: "Your order has been delivered successfully.",
       badgeClass: "bg-green-100 text-green-700",
     },
     cancelled: {
@@ -106,7 +111,7 @@ export default function Cart() {
           <p className="text-xs sm:text-sm text-gray-500 mt-1">
             {totalItemsCount > 0
               ? `${totalItemsCount} item${totalItemsCount > 1 ? "s" : ""} ready for checkout`
-              : "Add meals from our menu to get started"}
+              : "Add your bakery favourites to get started"}
           </p>
         </div>
       </div>
@@ -116,7 +121,7 @@ export default function Cart() {
           <div className="mb-6 rounded-2xl border border-orange-100 bg-orange-50 p-4 sm:p-5 shadow-sm">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-wider text-orange-600">Meal Status</p>
+                <p className="text-[10px] font-black uppercase tracking-wider text-orange-600">Order Status</p>
                 <h2 className="text-lg font-black text-gray-900">{currentStatus.label}</h2>
                 <p className="text-sm text-gray-600 mt-1">{currentStatus.description}</p>
               </div>
@@ -143,7 +148,7 @@ export default function Cart() {
             <div>
               <h2 className="text-xl font-black text-gray-900">Your cart is empty</h2>
               <p className="text-sm text-gray-500 mt-1.5 leading-relaxed">
-                Browse our authentic Nigerian menu and add your favourite meals to get started!
+                Browse breads, pastries, cakes, and ready-made bakery boxes.
               </p>
             </div>
             <Link to="/menu" className="w-full">
@@ -176,35 +181,6 @@ export default function Cart() {
                             <span className="text-[10px] font-black text-orange-500 uppercase tracking-wider">{item.category}</span>
                             <h3 className="font-extrabold text-gray-900 text-sm sm:text-base leading-snug line-clamp-1 mt-0.5">{item.mealName}</h3>
                             
-                            {/* Render custom combo breakdown details */}
-                            {item.category === "Custom Combo" && item.notes && (
-                              <div className="mt-2 text-[11px] space-y-1.5 bg-gray-50 p-3 rounded-xl border border-gray-150 text-gray-700">
-                                {(() => {
-                                  try {
-                                    const parsed = JSON.parse(item.notes);
-                                    return Object.entries(parsed).map(([category, selectedItem]: [string, any]) => (
-                                      <div key={category} className="flex justify-between gap-4">
-                                        <span className="text-gray-400 font-bold">{category}:</span>
-                                        <span className="font-extrabold text-gray-900">{selectedItem.name} (+₦{selectedItem.price.toLocaleString()})</span>
-                                      </div>
-                                    ));
-                                  } catch (e) {
-                                    return <p className="text-gray-400 italic">Custom combo elements</p>;
-                                  }
-                                })()}
-                              </div>
-                            )}
-
-                            {/* Modify Button */}
-                            {item.category === "Custom Combo" && (
-                              <div className="mt-2">
-                                <Link to={`/menu?editComboId=${item.mealId}`}>
-                                  <Button variant="outline" size="sm" className="text-[10px] h-7 px-3 border-orange-250 text-orange-655 hover:bg-orange-50 font-bold rounded-lg">
-                                    Modify Options
-                                  </Button>
-                                </Link>
-                              </div>
-                            )}
                           </div>
                           <button
                             onClick={() => removeFromCart(item.mealId)}
@@ -245,7 +221,7 @@ export default function Cart() {
                     <div className="mt-3 pt-3 border-t border-gray-100">
                       <input
                         type="text"
-                        placeholder="Special instructions (e.g., no pepper, extra meat)..."
+                        placeholder="Special instructions (e.g., gift note or packing request)..."
                         value={item.notes}
                         onChange={e => updateNotes(item.mealId, e.target.value)}
                         className="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-all text-gray-700 placeholder-gray-400"
@@ -325,7 +301,7 @@ export default function Cart() {
       {/* Footer */}
       <footer className="bg-gray-900 text-gray-400 py-8 border-t border-gray-800 mt-auto text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <p>&copy; 2024 Zeplynk Eats. All rights reserved.</p>
+          <p>&copy; 2025 Joaquin Bakery. All rights reserved.</p>
           <div className="flex gap-4">
             <Link to="/rider/dashboard" className="hover:text-white transition-colors">Rider Dashboard</Link>
             <Link to="/admin/dashboard" className="hover:text-white text-orange-450 font-bold transition-colors">Admin Section</Link>

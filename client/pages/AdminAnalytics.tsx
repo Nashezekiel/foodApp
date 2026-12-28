@@ -51,9 +51,9 @@ export default function AdminAnalytics() {
           <div className="flex items-center justify-between gap-4">
             <Link to="/admin/dashboard" className="flex items-center gap-1 sm:gap-2">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-orange-500 flex items-center justify-center text-white font-bold text-sm sm:text-lg">
-                Z
+                J
               </div>
-              <h1 className="text-lg sm:text-2xl font-bold text-gray-900">Zeplynk Admin</h1>
+              <h1 className="text-lg sm:text-2xl font-bold text-gray-900">Joaquin Bakery Admin</h1>
             </Link>
             <div className="flex items-center gap-2">
               <Button
@@ -80,7 +80,7 @@ export default function AdminAnalytics() {
         {/* Page Title */}
         <div className="mb-6 sm:mb-8">
           <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">Analytics & Insights</h2>
-          <p className="text-sm text-gray-650 mt-1">Track restaurant sales, performance, ordering peaks, and metrics</p>
+          <p className="text-sm text-gray-650 mt-1">Track order activity and recorded sales. Unpaid orders are not counted as revenue.</p>
         </div>
 
         {loading && !data ? (
@@ -94,7 +94,7 @@ export default function AdminAnalytics() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6 mb-6 sm:mb-8">
               <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 shadow-sm">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-[10px] sm:text-xs text-gray-500 uppercase font-semibold">Today's Revenue</p>
+                  <p className="text-[10px] sm:text-xs text-gray-500 uppercase font-semibold">Today's Recorded Sales</p>
                   <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6 text-green-500" />
                 </div>
                 <p className="text-xl sm:text-3xl font-bold text-gray-900">
@@ -105,13 +105,13 @@ export default function AdminAnalytics() {
 
               <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 shadow-sm">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-[10px] sm:text-xs text-gray-500 uppercase font-semibold">Total Revenue</p>
+                  <p className="text-[10px] sm:text-xs text-gray-500 uppercase font-semibold">Total Recorded Sales</p>
                   <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6 text-blue-500" />
                 </div>
                 <p className="text-xl sm:text-3xl font-bold text-gray-900">
                   ₦{(data?.totalRevenue ?? 0).toLocaleString()}
                 </p>
-                <p className="text-[10px] sm:text-xs text-blue-600 mt-1">Cumulative sales pool</p>
+                <p className="text-[10px] sm:text-xs text-blue-600 mt-1">Payment-confirmed orders only</p>
               </div>
 
               <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 shadow-sm">
@@ -137,7 +137,7 @@ export default function AdminAnalytics() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6 sm:mb-8">
               {/* Daily Revenue Chart */}
               <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 shadow-sm">
-                <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-4">Revenue Chart (By Days)</h3>
+                <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-4">Recorded Sales by Day</h3>
                 <div className="space-y-4">
                   {data?.dailyRevenue?.map((day, idx) => (
                     <div key={idx}>
@@ -186,14 +186,14 @@ export default function AdminAnalytics() {
               </div>
             </div>
 
-            {/* Top Meals */}
+            {/* Top Products */}
             <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 shadow-sm">
-              <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-4">Top Performing Menu Items</h3>
+              <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-4">Best-selling Products</h3>
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-gray-200">
                   <thead className="bg-gray-50">
                     <tr>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Meal Name</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Product</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Units Sold</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Revenue</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Share</th>
@@ -208,7 +208,7 @@ export default function AdminAnalytics() {
                             <p className="font-semibold text-gray-950">{meal.name}</p>
                           </td>
                           <td className="px-4 py-3.5">
-                            <p className="text-gray-650 font-medium">{meal.sold} portions</p>
+                            <p className="text-gray-650 font-medium">{meal.sold} items</p>
                           </td>
                           <td className="px-4 py-3.5">
                             <p className="font-bold text-orange-600">

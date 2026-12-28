@@ -7,6 +7,7 @@ import { apiFetch } from "../lib/api";
 
 const STATUS_META: Record<OrderStatus, { label: string; badgeClass: string }> = {
   pending_payment: { label: "Awaiting Payment", badgeClass: "bg-gray-100 text-gray-700" },
+  pending_confirmation: { label: "Awaiting Bakery Confirmation", badgeClass: "bg-amber-100 text-amber-700" },
   payment_under_review: { label: "Pending Approval", badgeClass: "bg-amber-100 text-amber-700" },
   payment_confirmed: { label: "Payment Confirmed", badgeClass: "bg-blue-100 text-blue-700" },
   preparing: { label: "Preparing", badgeClass: "bg-purple-100 text-purple-700" },

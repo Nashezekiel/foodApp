@@ -1,5 +1,6 @@
 export type OrderStatus =
   | "pending_payment"
+  | "pending_confirmation"
   | "payment_under_review"
   | "payment_confirmed"
   | "preparing"
@@ -57,7 +58,7 @@ export interface Order {
   deliveryFee: number;
   total: number;
   status: OrderStatus;
-  paymentMethod: "paystack" | "bank_transfer";
+  paymentMethod: "unpaid" | "paystack" | "bank_transfer";
   proofUrl?: string;
   deliveryAddress: string;
   deliveryLat?: number;

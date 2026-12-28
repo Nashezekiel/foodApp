@@ -2,12 +2,13 @@ import { useEffect, useRef } from "react";
 import { Order, OrderStatus } from "@shared/api";
 
 const STATUS_MESSAGES: Partial<Record<OrderStatus, string>> = {
+  pending_confirmation: "The bakery received your order and will confirm it shortly.",
   payment_under_review: "Your payment proof is under review by admin.",
-  payment_confirmed: "🎉 Payment confirmed! Kitchen is preparing your meal.",
+  payment_confirmed: "🎉 Payment confirmed! The bakery is preparing your order.",
   preparing: "🍳 The kitchen has started preparing your order!",
   assigned_to_rider: "🏍️ A rider has been assigned to your order!",
-  out_for_delivery: "🚀 Your meal is out for delivery! Rider is on the way.",
-  delivered: "✅ Your meal has been delivered! Enjoy!",
+  out_for_delivery: "🚀 Your order is out for delivery! Rider is on the way.",
+  delivered: "✅ Your order has been delivered. Enjoy!",
   cancelled: "❌ Your order has been cancelled.",
 };
 
@@ -33,10 +34,10 @@ export function useOrderNotifications(order: Order | null) {
     const message = STATUS_MESSAGES[order.status];
     if (message) {
       if ("Notification" in window && Notification.permission === "granted") {
-        new Notification("Zeplynk Eats — Order Update", {
+        new Notification("Joaquin Bakery — Order Update", {
           body: message,
-          icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍛</text></svg>",
-          badge: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍛</text></svg>",
+          icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥐</text></svg>",
+          badge: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥐</text></svg>",
           tag: "order-status",
         });
       }

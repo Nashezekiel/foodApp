@@ -19,7 +19,7 @@ type OpeningHours = RestaurantSettings["openingHours"];
 
 const INITIAL_SETTINGS: RestaurantSettings = {
   id: 1,
-  restaurantName: "Zeplynk Eats",
+  restaurantName: "Joaquin Bakery",
   restaurantLat: 10.5105,
   restaurantLng: 7.4165,
   isAcceptingOrders: true,
@@ -101,7 +101,7 @@ export default function AdminSettings() {
           <Link to="/admin/dashboard" className="flex items-center gap-2 text-sm font-semibold text-gray-700">
             <ArrowLeft className="h-4 w-4" /> Admin dashboard
           </Link>
-          <h1 className="font-bold text-gray-900">Restaurant Settings</h1>
+          <h1 className="font-bold text-gray-900">Bakery Settings</h1>
         </div>
       </header>
 
@@ -130,7 +130,7 @@ export default function AdminSettings() {
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm font-semibold text-gray-700">Restaurant name</span>
+            <span className="mb-1 block text-sm font-semibold text-gray-700">Bakery name</span>
             <input
               value={settings.restaurantName}
               onChange={(event) => {
@@ -145,12 +145,12 @@ export default function AdminSettings() {
         <section className="space-y-5 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
           <div>
             <h2 className="text-lg font-bold text-gray-900">Delivery area and fees</h2>
-            <p className="mt-1 text-sm text-gray-500">Fees are recalculated by the server using the restaurant and delivery coordinates.</p>
+            <p className="mt-1 text-sm text-gray-500">Fees are recalculated by the server using the bakery and delivery coordinates.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             {([
-              ["restaurantLat", "Restaurant latitude"],
-              ["restaurantLng", "Restaurant longitude"],
+              ["restaurantLat", "Bakery latitude"],
+              ["restaurantLng", "Bakery longitude"],
               ["deliveryBaseFee", "Base fee (₦)"],
               ["deliveryPerKm", "Additional fee per km (₦)"],
               ["deliveryMinFee", "Minimum fee (₦)"],
@@ -237,7 +237,7 @@ export default function AdminSettings() {
 
         <Button onClick={save} disabled={saving} className="w-full bg-orange-500 py-6 font-bold hover:bg-orange-600">
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-          Save restaurant settings
+          Save bakery settings
         </Button>
       </main>
     </div>
