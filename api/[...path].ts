@@ -1,3 +1,1 @@
-import { createServer } from "../server/index.js";
-
-export default createServer();
+export { default } from "../server/app.js";
